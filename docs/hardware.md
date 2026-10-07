@@ -1,38 +1,25 @@
-# Sprzęt
-
-Źródła: strona ArduPilota o płytce (ardupilot.org, „Mateksys F405-Wing”), upstream
-`libraries/AP_HAL_ChibiOS/hwdef/MatekF405-Wing/hwdef.dat` oraz `features.txt` buildu 4.7.1.
-Upstream ma jeden target `MatekF405-Wing` dla obu rewizji płytki; IMU i barometr są wykrywane automatycznie.
-Instrukcji Mateksys dla wersji V2 nie czytałem – napięcia BEC i pinout sprawdź w niej samodzielnie.
-
 ## Lista części i podłączenie
 
 | Część | Rola | Podłączenie |
 |---|---|---|
 | Matek F405-Wing V2 | kontroler lotu | zasilanie 9–30 V; pakiet 3S (progi baterii w baseline: 10,5 V ostrzeżenie, 9,9 V krytyczne) |
 | Matek M10Q-5883 | GPS (u-blox M10) + kompas QMC5883L | TX/RX → R3/T3 (`SERIAL3`); SDA/SCL → port I2C; 5 V i GND z płytki |
-| Matek ASPD-4525 | pitot, czujnik MS4525 | SDA/SCL → ten sam port I2C co kompas (adresy się nie kolidują, potrzebny rozgałęźnik) |
+| Matek ASPD-4525 | pitot, czujnik MS4525 | SDA/SCL, takie same I2C co kompas, brak kolizji na adresach |
 | RadioMaster RP1 V2 ELRS 2.4 GHz | odbiornik CRSF | TX odbiornika → R6, RX odbiornika → T6 (`SERIAL6`), 5 V i GND |
-| 4× Skystars Jupiter 35A | regulatory | sygnał → wyjścia 1–4, zasilanie z PDB (patrz niżej) |
-| 4× A2212 1400KV | silniki | po dwa z każdej strony: jeden ciągnący, jeden pchający |
+| 4× Skystars Jupiter 35A | regulatory | sygnał → wyjścia 1–4, zasilanie z PDB  |
+| 4× A2212 1400KV | silniki |
 | 2× JX PDI-6221MG | serwa ogona | wyjście 5 (oś pitch) i 6 (oś yaw) |
 
-Kompas M10Q-5883 jest zewnętrzny (płytka nie ma własnego) i wykrywa się sam. Po zamontowaniu ustaw
-`COMPASS_ORIENT` zgodnie ze strzałką na module. Kompas i pitot na jednej magistrali I2C: jeśli pitot
-się nie wykrywa, spróbuj `ARSPD_BUS` 0 albo 1 i zrestartuj (numer magistrali nie musi zgadzać się z opisem płytki).
-
-## Sensory na płytce
+## Sensory na płytce FC
 
 | Element | Szczegóły |
 |---|---|
 | MCU | STM32F405, 1 MB flash (64 KB zarezerwowane: bootloader, OSD, storage) |
-| IMU (SPI1) | MPU6000 **lub** ICM42688 (zależnie od rewizji), auto-detekcja, rotacja YAW_180 jest w hwdef |
+| IMU (SPI1) | MPU6000 **lub** ICM42688 (zależnie od rewizji do weryfikacji po dostaniu fizycznego modelu), auto-detekcja, rotacja YAW_180 jest w hwdef |
 | Barometr (I2C) | BMP280 **lub** DPS310, adres 0x76 |
-| OSD | analogowe (SPI2), domyślnie włączone |
-| Karta SD | SPI3, logi pokładowe |
+| OSD | analogowe (SPI2), domyślnie włączone - brak potrzeby nie posiadamy kamer |
+| Karta SD | SPI3, logi pokładowe - BlackBox NIE bedzie softowo zaimpelemntowany - ogarniczenia FC |
 | Pozostałe | buzzer, 2 LED, brak przełącznika bezpieczeństwa, brak kompasu |
-
-Montaż: strzałka na płytce do przodu, płasko → `AHRS_ORIENTATION=0`.
 
 ## Porty szeregowe
 
@@ -65,30 +52,22 @@ S10 to pin „LED”.
 
 Silniki (DShot) i serwa (PWM) są w osobnych grupach, więc nic się nie wyklucza.
 
-Protokół DShot300 jest założeniem: nie znam firmware regulatorów Jupiter 35A. Jeśli nie przyjmują DShot,
-ustaw `SERVO_BLH_OTYPE=0` (PWM), skalibruj ESC i sprawdź zakresy `SERVOn_MIN/MAX`.
+Protokół DShot300 jest założeniem optymalizacja bedzie wraz z przyjsciem ESC
 
-## Sterowanie bez lotek – jak to działa w ArduPlane 4.7.1
+
+## Sterowanie bez lotek - zalozenia z softu
 
 - `RUDDER_ONLY=1`: stabilizację przechyłu (FBWA, RTL…) wykonuje ster kierunku, czyli oś yaw ogona (wyjście 6).
   Drążek **roll musi trafiać na CH4** (`RCMAP_YAW`), robi to miks w nadajniku; drążek yaw jest wtedy ignorowany.
 - `RUDD_DT_GAIN` (domyślnie 20 % w baseline): różnica ciągu lewy/prawy proporcjonalna do wychylenia steru,
   przy pełnym wychyleniu ±(0,5 × gain) gazu. To jedyny natywny różnicowy ciąg w ArduPlane i działa tylko od steru.
-- Fizyka: różnica ciągu lewy/prawy daje moment **yaw**, nie roll. Przechył powstaje wtórnie ze sprzężenia
-  yaw–roll (wznios skrzydeł/dihedral, niski środek ciężkości). Bez tego sprzężenia samolot będzie się ślizgał,
-  a nie przechylał. ArduPlane 4.7.1 nie ma wejścia roll → ciąg, a build na tę płytkę nie ma Lua.
-  Bezpośredni roll z silników wymagałby własnego buildu firmware.
-- Pitch: oś pitch ogona jako `Elevator`. Kierunek wychyleń i ewentualny `SERVOn_REVERSED` ustal na ziemi.
+- Fizyka: różnica ciągu lewy/prawy daje moment **yaw**, nie roll. Przechył powstaje wtórnie ze sprzężenia? DO PRZEGADANIA/ROZPISANIA
+  yaw–roll - Bez tego sprzężenia samolot będzie się ślizgał,
+- Pitch: oś pitch ogona jako `Elevator`
 
 ## Zasilanie i pomiar
-
-- Napięcie wejściowe wg strony ArduPilota: 9–30 V DC.
-- Pomiar napięcia: ADC `PC0`, pin ArduPilot `10`, `BATT_VOLT_MULT=11` (domyślny). Zweryfikuj wielometrem.
-- Pomiar prądu: ADC `PC1`, pin `11`. Wg strony ArduPilota `BATT_AMP_PERVLT` **trzeba zmienić** względem
-  domyślnego 31.7 (skalę podaje dokumentacja czujnika w Twojej wersji płytki); do czasu kalibracji prąd i zużyte mAh są orientacyjne.
-  Zakres czujnika na płytce vs suma prądów 4 silników (do 4 × 35 A na ESC) sprawdź w instrukcji Mateksys.
-- Serwa JX PDI-6221MG: sprawdź w karcie producenta napięcie zasilania i prąd w stanie utknięcia, zasil szynę serw
-  dedykowanym BEC i nie zakładaj, że piny `+` wyjść płytki to zasilają.
+- Pomiar prądu: ADC `PC1`, pin `11`. Wg strony ArduPilota `BATT_AMP_PERVLT` **trzeba zmienić** względem domyślnego 31.7, patrz dokuemnt before first flight - TODO 
+- Serwa JX PDI-6221MG: Check na stall current
 - RSSI / analogowy airspeed: `PC5`, pin `15` (nieużywane, pitot jest cyfrowy po I2C).
 
 ## Funkcje wycięte z buildu `MatekF405-Wing` (4.7.1)

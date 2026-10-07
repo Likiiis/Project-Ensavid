@@ -1,0 +1,5 @@
+# Battery thresholds for 3S LiPo: low 3.5 V/cell, critical 3.3 V/cell, arm >= 3.8 V/cell.
+# Pack capacity is pack-specific: set BATT_CAPACITY (mAh) separately.
+BATT_LOW_VOLT,10.5
+BATT_CRT_VOLT,9.9
+BATT_ARM_VOLT,11.4

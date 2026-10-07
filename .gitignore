@@ -1,0 +1,17 @@
+# downloaded parameter metadata / firmware
+.cache/
+firmware/
+*.apj
+*.hex
+*.elf
+
+# flight logs
+*.bin
+*.BIN
+*.log
+*.tlog
+*.tlog.raw
+
+# python
+__pycache__/
+*.pyc

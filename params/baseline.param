@@ -1,0 +1,72 @@
+# Project Ensavid - ArduPlane baseline
+# FC: Matek F405-Wing (V2), target MatekF405-Wing, ArduPlane 4.7.1 (see ardupilot.version)
+#
+# Load order: baseline.param first, then exactly one overlays/battery-<N>s.param.
+# Only values that are hardware-specific, safety-relevant, or pinned on purpose are listed;
+# everything else stays at firmware default. Airframe-specific tuning is NOT part of the
+# baseline (see docs/bring-up.md). Validate with: python3 tools/check_params.py
+#
+# Assumed airframe: conventional layout - 2x aileron, elevator, rudder, 1x tractor motor.
+# Assumed gear: GPS + external compass module on SERIAL3 / I2C1, CRSF (ELRS) receiver on
+# SERIAL6, telemetry radio on SERIAL1, no airspeed sensor.
+
+# --- Serial ports (SERIAL0=USB, 1=USART1 R1/T1, 3=USART3 R3/T3, 6=USART6 R6/T6)
+SERIAL1_PROTOCOL,2
+SERIAL1_BAUD,57
+SERIAL3_PROTOCOL,5
+SERIAL3_BAUD,115
+SERIAL6_PROTOCOL,23
+
+# --- RC input and flight modes (3-position switch on CH5: low=MANUAL, mid=FBWA, high=RTL)
+RSSI_TYPE,3
+FLTMODE_CH,5
+FLTMODE1,0
+FLTMODE2,0
+FLTMODE3,5
+FLTMODE4,5
+FLTMODE5,5
+FLTMODE6,11
+
+# --- Failsafes
+THR_FAILSAFE,1
+THR_FS_VALUE,950
+FS_SHORT_ACTN,0
+FS_LONG_ACTN,1
+FS_LONG_TIMEOUT,5
+FS_GCS_ENABL,0
+
+# --- Arming (all pre-arm checks on; arm with right rudder, disarm only via switch/GCS)
+ARMING_REQUIRE,1
+ARMING_RUDDER,1
+ARMING_SKIPCHK,0
+
+# --- Battery monitor (board defaults from hwdef; verify against a multimeter)
+BATT_MONITOR,4
+BATT_VOLT_PIN,10
+BATT_CURR_PIN,11
+BATT_VOLT_MULT,11
+BATT_AMP_PERVLT,31.7
+BATT_LOW_TIMER,10
+BATT_FS_VOLTSRC,0
+BATT_FS_LOW_ACT,1
+BATT_FS_CRT_ACT,1
+
+# --- Servo outputs (S1/S2 TIM4, S3/S4 TIM3, S5/S6 TIM8 share a timer group each)
+SERVO1_FUNCTION,4
+SERVO2_FUNCTION,4
+SERVO3_FUNCTION,19
+SERVO4_FUNCTION,21
+SERVO5_FUNCTION,70
+
+# --- Sensors / estimator
+ARSPD_TYPE,0
+GPS1_TYPE,1
+AHRS_EKF_TYPE,3
+AHRS_ORIENTATION,0
+
+# --- Conservative first-flight limits
+ROLL_LIMIT_DEG,45
+RTL_ALTITUDE,60
+
+# --- Logging (SD card)
+LOG_BACKEND_TYPE,1

@@ -1,0 +1,4 @@
+# Pinned ArduPilot firmware. Read by tools/check_params.py to pick parameter metadata.
+VEHICLE=Plane
+VERSION=4.7.1
+TARGET=MatekF405-Wing

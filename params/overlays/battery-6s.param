@@ -1,5 +1,0 @@
-# Battery thresholds for 6S LiPo: low 3.5 V/cell, critical 3.3 V/cell, arm >= 3.8 V/cell.
-# Pack capacity is pack-specific: set BATT_CAPACITY (mAh) separately.
-BATT_LOW_VOLT,21.0
-BATT_CRT_VOLT,19.8
-BATT_ARM_VOLT,22.8

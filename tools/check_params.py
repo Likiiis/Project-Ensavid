@@ -135,9 +135,10 @@ def main():
     meta = load_metadata(args.metadata, pin)
     base = os.path.join(ROOT, "params", "baseline.param")
     overlays_dir = os.path.join(ROOT, "params", "overlays")
-    files = args.files or [base] + sorted(
+    overlays = sorted(
         os.path.join(overlays_dir, f) for f in os.listdir(overlays_dir) if f.endswith(".param")
-    )
+    ) if os.path.isdir(overlays_dir) else []
+    files = args.files or [base] + overlays
 
     errors, warnings, parsed = [], [], {}
     for path in files:

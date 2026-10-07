@@ -1,5 +1,0 @@
-# Battery thresholds for 4S LiPo: low 3.5 V/cell, critical 3.3 V/cell, arm >= 3.8 V/cell.
-# Pack capacity is pack-specific: set BATT_CAPACITY (mAh) separately.
-BATT_LOW_VOLT,14.0
-BATT_CRT_VOLT,13.2
-BATT_ARM_VOLT,15.2

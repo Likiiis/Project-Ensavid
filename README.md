@@ -1,21 +1,20 @@
 # Project Ensavid
 
 Baseline konfiguracji ArduPilot (ArduPlane) dla samolotu RC na kontrolerze
-**Matek F405-Wing V2** (3–6S).
+**Matek F405-Wing V2**: 4 silniki (po dwa z każdej strony, push-pull), brak lotek, ogon obracany na dwóch osiach, zasilanie 3S.
 
 | | |
 |---|---|
 | Firmware | ArduPlane **4.7.1** (stable), target `MatekF405-Wing` |
 | Pin wersji | [`ardupilot.version`](ardupilot.version) |
-| Parametry | [`params/baseline.param`](params/baseline.param) + jedna nakładka z [`params/overlays/`](params/overlays) |
-| Sprzęt | [`docs/hardware.md`](docs/hardware.md) – porty, wyjścia, okablowanie |
+| Parametry | [`params/baseline.param`](params/baseline.param) |
+| Sprzęt | [`docs/hardware.md`](docs/hardware.md) – lista części, porty, wyjścia, okablowanie, sterowanie bez lotek |
 | Uruchomienie | [`docs/bring-up.md`](docs/bring-up.md) – flash, kalibracje, testy przed pierwszym lotem |
 
 ## Użycie
 
 1. Wgraj firmware (patrz `docs/bring-up.md`, krok 1).
-2. W Mission Plannerze / MAVProxy wczytaj `params/baseline.param`, potem
-   `params/overlays/battery-<N>s.param` odpowiadający Twojemu pakietowi (3S / 4S / 6S).
+2. W Mission Plannerze / MAVProxy wczytaj `params/baseline.param`.
 3. Zrestartuj FC i przejdź checklistę z `docs/bring-up.md`.
 
 ## Walidacja parametrów
@@ -32,13 +31,15 @@ po każdej zmianie w `params/` i przy podbijaniu wersji w `ardupilot.version`.
 
 ## Założenia baseline'u (do potwierdzenia)
 
-Baseline zakłada poniższą konfigurację. Jeśli Twoja jest inna, trzeba to zmienić w `params/baseline.param`:
-
-- Płatowiec klasyczny: 2× lotka, ster wysokości, ster kierunku, 1 silnik ciągnący (nie latające skrzydło, nie V-tail).
-- Odbiornik CRSF/ELRS na UART6 (R6/T6); telemetria na UART1; GPS na UART3 + zewnętrzny kompas na I2C1.
-- Brak czujnika prędkości powietrza (pitot).
+- Sterowanie: ogon obracany dwoma serwami (pitch → `Elevator`, yaw → `Rudder`), **bez lotek**. Roll przez ster kierunku
+  (`RUDDER_ONLY`) wspierany różnicą ciągu lewy/prawy. Drążek roll musi iść na CH4 w nadajniku.
+- Napęd: 4 silniki A2212 1400KV, regulatory Jupiter 35A na DShot300 (wyjścia 1–4). Po dwa z każdej strony, jeden ciągnący
+  i jeden pchający, wszystkie dają ciąg do przodu. Protokół DShot to założenie, bo nie znam firmware regulatorów.
+- Odbiornik RadioMaster RP1 V2 (ELRS, CRSF) na UART6; telemetria na UART1; GPS Matek M10Q-5883 na UART3 i I2C;
+  pitot Matek ASPD-4525 na I2C.
 - Przełącznik trybów 3-pozycyjny na CH5: MANUAL / FBWA / RTL.
-- Pakiet LiPo 3S, 4S lub 6S (wybór nakładki).
+- Pakiet LiPo 3S.
 
 Wartości zależne od konkretnego płatowca (prędkości, trymy, PID-y, kierunki serw, pojemność pakietu)
-celowo **nie** wchodzą do baseline'u – patrz sekcja „Po pierwszych lotach” w `docs/bring-up.md`.
+celowo **nie** wchodzą do baseline'u – patrz sekcje 6–7 w `docs/bring-up.md`. Ważne: różnica ciągu lewy/prawy daje yaw,
+a przechył powstaje wtórnie ze sprzężenia yaw–roll płatowca (szczegóły w `docs/hardware.md`).

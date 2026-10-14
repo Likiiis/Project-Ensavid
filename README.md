@@ -2,6 +2,8 @@
 
 Baseline konfiguracji ArduPilot (ArduPlane) dla samolotu RC na kontrolerze **Matek F405-Wing V2**:
 
+Pełna lista połączeń sprzętowych (przewód po przewodzie): [`docs/wiring.md`](docs/wiring.md).
+
 ## Set-up
 
 1. Wgraj firmware (patrz `docs/bring-up.md`, krok 1).

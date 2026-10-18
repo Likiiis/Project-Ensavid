@@ -29,6 +29,11 @@ python3 -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]'
 | `ensavid --link usb params diff [--profile pilot\|laptop]` | różnice między FC a `baseline.param` + profilem (profil wykrywa sam z `SERIAL1_PROTOCOL`) |
 | `ensavid --link usb params push --profile laptop` | wgrywa tylko różniące się parametry, po potwierdzeniu; odmawia, gdy samolot jest uzbrojony |
 | `ensavid --link elrs status --watch` | status co sekundę: tryb, wysokość, prędkość, GPS, bateria, RSSI |
+| `ensavid --link elrs mission upload plik.waypoints` | wgrywa misję (format QGC WPL 110, jak zapisuje QGroundControl / Mission Planner) i sprawdza ją odczytem |
+| `ensavid --link elrs mission download plik.waypoints` / `mission clear` | pobiera / czyści misję |
+| `ensavid --link elrs mode AUTO` | zmiana trybu (FBWA, AUTO, RTL, LOITER, GUIDED, …) |
+| `ensavid --link elrs goto LAT LON ALT` | „leć tutaj” w GUIDED (wysokość względem startu) |
+| `ensavid --link elrs arm` / `disarm` | uzbrojenie (pyta o potwierdzenie) / rozbrojenie (odmawia w ruchu bez `--force`) |
 
 Łącza (`--link`): `usb` (`/dev/ttyACM0`), `elrs` (UDP 14550 z Backpacka Pocket, profil laptop), `sitl`, `sitl-elrs`
 albo dowolny adres pymavlink (np. `/dev/ttyACM1`, `udpin:0.0.0.0:14552`). Dla SITL dodaj `--sim`, żeby oczekiwane były też
@@ -56,3 +61,6 @@ Pady `5V` FC nie są zasilane z USB: do `preflight` przez USB podłącz akumulat
 1. Zmiana profilu: `ensavid --link usb params push --profile laptop`, restart FC, *Link Mode* w Pocket (patrz `docs/control-modes.md`).
 2. Przed każdym lotem: `ensavid --link usb preflight` (albo `--link elrs` w profilu laptop).
 3. W locie (profil laptop): QGroundControl po UDP; `ensavid status --watch` przez rozdzielacz MAVProxy.
+4. Misja z laptopa (profil laptop, pilot z Pocket w gotowości na CH6):
+   `ensavid --link elrs mission upload trasa.waypoints`, uzbrojenie przełącznikiem CH5, `ensavid --link elrs mode AUTO`.
+   Przykładowa misja dla symulacji: `sim/missions/box.waypoints` (start, trzy punkty, RTL). Sprawdzona w `pytest -m sitl -k mission`.

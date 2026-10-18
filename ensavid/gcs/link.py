@@ -124,5 +124,21 @@ class Vehicle:
         self.mav.set_mode(mapping[name])
         return self.wait_for("HEARTBEAT", 5, lambda m: mavutil.mode_string_v10(m) == name) is not None
 
+    def arm(self):
+        return self.command(mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 1)
+
+    def disarm(self):
+        return self.command(mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM, 0)
+
+    def goto(self, lat, lon, alt_rel, radius=0.0, timeout=3.0):
+        """Fly to a point in GUIDED (switches mode). Altitude is relative to home. Returns MAV_RESULT or None."""
+        self.mav.mav.command_int_send(self.mav.target_system, self.mav.target_component,
+                                      mavutil.mavlink.MAV_FRAME_GLOBAL_RELATIVE_ALT_INT,
+                                      mavutil.mavlink.MAV_CMD_DO_REPOSITION, 0, 0,
+                                      -1, mavutil.mavlink.MAV_DO_REPOSITION_FLAGS_CHANGE_MODE, radius, 0,
+                                      int(round(lat * 1e7)), int(round(lon * 1e7)), alt_rel)
+        ack = self.wait_for("COMMAND_ACK", timeout, lambda m: m.command == mavutil.mavlink.MAV_CMD_DO_REPOSITION)
+        return None if ack is None else ack.result
+
     def close(self):
         self.mav.close()

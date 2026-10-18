@@ -5,6 +5,9 @@
     ensavid --link usb params push --profile laptop
     ensavid --link elrs status --watch
     ensavid --link sitl --sim preflight          # SITL: expect the sim/sitl.param overrides too
+    ensavid --link elrs mission upload sim/missions/box.waypoints
+    ensavid --link elrs mode AUTO
+    ensavid --link elrs goto -35.3600 149.1650 80
 
 Links: usb (/dev/ttyACM0), elrs (UDP 14550 from the Pocket backpack), sitl, sitl-elrs, or any
 pymavlink connection string.
@@ -17,6 +20,7 @@ from pymavlink import mavutil
 
 from .. import ROOT
 from . import params as P
+from . import mission as M
 from . import preflight as PF
 from .link import LinkError, Vehicle
 
@@ -109,6 +113,59 @@ def cmd_status(v, args):
             return 0
 
 
+def _confirm(args, question):
+    return args.yes or input(question + " [y/N] ").strip().lower() == "y"
+
+
+def cmd_mission(v, args):
+    if args.action == "upload":
+        items = M.load_wpl(args.file)
+        v.pump(1.0)
+        if v.armed and v.mode == "AUTO" and not _confirm(args, "vehicle is flying AUTO, replace the mission?"):
+            return 1
+        M.upload(v, items)
+        back = M.download(v)
+        ok = M.same_mission(items, back)
+        print("uploaded %d items, read back %s" % (len(items), "OK" if ok else "DIFFERENT"))
+        return 0 if ok else 1
+    if args.action == "download":
+        items = M.download(v)
+        M.save_wpl(items, args.file)
+        print("saved %d items to %s" % (len(items), args.file))
+        return 0
+    M.clear(v)
+    print("mission cleared")
+    return 0
+
+
+def cmd_mode(v, args):
+    ok = v.set_mode(args.name.upper())
+    print("mode %s: %s" % (args.name.upper(), "OK" if ok else "not confirmed"))
+    return 0 if ok else 1
+
+
+def cmd_arm(v, args):
+    v.pump(1.0)
+    if args.command == "arm":
+        if not _confirm(args, "ARM the motors (props spin in automatic modes)?"):
+            return 1
+        result = v.arm()
+    else:
+        hud = v.latest.get("VFR_HUD")
+        if hud is not None and hud.groundspeed > 3 and not args.force:
+            print("refusing to disarm while moving (%.1f m/s); --force overrides" % hud.groundspeed)
+            return 2
+        result = v.disarm()
+    print("%s: %s" % (args.command, "accepted" if result == 0 else "result %s" % result))
+    return 0 if result == 0 else 1
+
+
+def cmd_goto(v, args):
+    result = v.goto(args.lat, args.lon, args.alt, radius=args.radius)
+    print("goto: %s" % ("accepted (GUIDED)" if result == 0 else "result %s" % result))
+    return 0 if result == 0 else 1
+
+
 def build_parser():
     ap = argparse.ArgumentParser(prog="ensavid", description=__doc__.split("\n")[0])
     ap.add_argument("--link", default="usb", help="usb, elrs, sitl, sitl-elrs or a pymavlink string")
@@ -132,6 +189,32 @@ def build_parser():
     s = sub.add_parser("status", help="print flight status")
     s.add_argument("--watch", action="store_true")
     s.set_defaults(func=cmd_status)
+
+    m = sub.add_parser("mission", help="upload / download / clear the mission (QGC WPL 110 files)")
+    msub = m.add_subparsers(dest="action", required=True)
+    for name in ("upload", "download"):
+        x = msub.add_parser(name)
+        x.add_argument("file")
+        x.add_argument("--yes", action="store_true")
+    msub.add_parser("clear")
+    m.set_defaults(func=cmd_mission)
+
+    md = sub.add_parser("mode", help="change flight mode, e.g. FBWA, AUTO, RTL, LOITER, GUIDED")
+    md.add_argument("name")
+    md.set_defaults(func=cmd_mode)
+
+    for name in ("arm", "disarm"):
+        a = sub.add_parser(name)
+        a.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+        a.add_argument("--force", action="store_true", help="disarm even while moving")
+        a.set_defaults(func=cmd_arm)
+
+    g = sub.add_parser("goto", help="fly to a point in GUIDED (altitude relative to home)")
+    g.add_argument("lat", type=float)
+    g.add_argument("lon", type=float)
+    g.add_argument("alt", type=float)
+    g.add_argument("--radius", type=float, default=0.0, help="loiter radius in m (0 = WP_LOITER_RAD)")
+    g.set_defaults(func=cmd_goto)
     return ap
 
 

@@ -149,3 +149,55 @@ def test_roll_dt_gain_patch_splits_throttle(sitl):
         return 0 if s is None else (s.servo1_raw + s.servo2_raw) - (s.servo3_raw + s.servo4_raw)
     assert wait_until(v, lambda: split() > 40, 5), "left motors not faster than right on a right roll demand"
     v.close()
+
+
+@pytest.mark.parametrize("sitl", ["laptop"], indirect=True)
+def test_laptop_mission_auto_and_guided(sitl):
+    """Laptop control: mission upload over the ELRS-like link, AUTO through the waypoints, then GUIDED goto."""
+    from ensavid.gcs import mission as M
+
+    v = Vehicle("sitl-elrs", timeout=60)
+    rc = [1500, 1500, 1000, 1500, 1000, 1000, 1500, 1500]
+    stop = threading.Event()
+
+    def elrs_receiver():
+        while not stop.is_set():
+            v.mav.mav.srcComponent = mavutil.mavlink.MAV_COMP_ID_TELEMETRY_RADIO
+            v.mav.mav.rc_channels_override_send(v.mav.target_system, 1, *rc, *([0] * 10))
+            v.mav.mav.srcComponent = mavutil.mavlink.MAV_COMP_ID_MISSIONPLANNER
+            time.sleep(0.05)
+
+    threading.Thread(target=elrs_receiver, daemon=True).start()
+    try:
+        assert wait_until(v, lambda: ekf_ready(v), 90), "EKF/pre-arm never became ready"
+        items = M.load_wpl(os.path.join(ROOT, "sim", "missions", "box.waypoints"))
+        M.upload(v, items)
+        assert M.same_mission(items, M.download(v))
+
+        rc[4] = 2000                                        # arm switch on the Pocket
+        assert wait_until(v, lambda: v.armed, 10), v.statustext[-5:]
+        assert v.set_mode("AUTO")
+        reached = set()
+
+        def track():
+            msg = v.latest.get("MISSION_ITEM_REACHED")
+            if msg is not None:
+                reached.add(msg.seq)
+            return {2, 3}.issubset(reached)
+        assert wait_until(v, track, 120), "waypoints reached: %s" % sorted(reached)
+
+        target = M.load_wpl(os.path.join(ROOT, "sim", "missions", "box.waypoints"))[2]
+        assert v.goto(target.lat, target.lon, 80) == 0
+        assert wait_until(v, lambda: v.mode == "GUIDED", 5)
+
+        def near_target():
+            pos = v.latest.get("GLOBAL_POSITION_INT")
+            if pos is None:
+                return False
+            dn = (pos.lat / 1e7 - target.lat) * 111320
+            de = (pos.lon / 1e7 - target.lon) * 111320 * math.cos(math.radians(target.lat))
+            return math.hypot(dn, de) < 150
+        assert wait_until(v, near_target, 90), "never got near the GUIDED target"
+    finally:
+        stop.set()
+        v.close()

@@ -49,7 +49,7 @@ na zmierzone. Najważniejsze, w kolejności wpływu na wynik:
 
 ```
 pytest              # szybkie testy jednostkowe (parametry, preflight, fizyka), < 1 s
-pytest -m sitl      # pełne loty w SITL, ok. 3 min
+pytest -m sitl      # pełne loty w SITL, ok. 5 min
 ```
 
 `pytest -m sitl` sprawdza:
@@ -57,6 +57,7 @@ pytest -m sitl      # pełne loty w SITL, ok. 3 min
    RTL z CH6.
 2. **Profil laptop:** strumienie `MAV2_*` po UDP 14550, uzbrojenie przez `RC_CHANNELS_OVERRIDE`, start, po utracie łącza ELRS → RTL.
 3. **Łatka `ROLL_DT_GAIN`:** przy `RUDD_DT_GAIN=0` drążek roll sam rozdziela gaz lewy/prawy.
+4. **Sterowanie z laptopa:** wgranie misji po łączu jak przez ELRS, lot AUTO przez punkty, potem „leć tutaj” w GUIDED.
 
 ## Co symulacja już wykazała
 

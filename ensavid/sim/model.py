@@ -81,7 +81,7 @@ class Aircraft:
 
     # ---- battery
     def _ocv(self):
-        cell = 3.5 + 0.7 * max(0.0, min(1.0, self.soc))
+        cell = 3.3 + 0.9 * max(0.0, min(1.0, self.soc))     # resting LiPo cell: 3.3 V empty .. 4.2 V full
         return self.af.battery["cells"] * cell
 
     # ---- forces and moments in body frame

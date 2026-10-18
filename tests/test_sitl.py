@@ -201,3 +201,24 @@ def test_laptop_mission_auto_and_guided(sitl):
     finally:
         stop.set()
         v.close()
+
+
+@pytest.mark.parametrize("sitl", ["pilot"], indirect=True)
+def test_battery_failsafe_sag_compensated(sitl):
+    """BATT_FS_VOLTSRC=1: no false 'battery low' in a full-throttle climb on a half pack, real depletion still caught."""
+    v = Vehicle("sitl", timeout=60)
+    assert v.get_param("BATT_FS_VOLTSRC") == 1
+    rc_backend(soc=0.57)                                    # 11.44 V at rest, just above BATT_ARM_VOLT
+    assert wait_until(v, lambda: ekf_ready(v), 90)
+    rc_backend(rc_5=2000)
+    assert wait_until(v, lambda: v.armed, 10), v.statustext[-5:]
+    assert v.set_mode("TAKEOFF")
+    low = lambda: [t for t in v.statustext if "is low" in t]
+    v.pump(30)                                              # full-throttle climb, voltage sags to ~10 V
+    assert not low(), "false low-battery failsafe: %s" % low()
+    rc_backend(rc_6=1500, rc_3=1500)
+    v.pump(3)
+    rc_backend(soc=0.12)                                    # pack really empty: 10.2 V at rest
+    assert wait_until(v, lambda: bool(low()), 30), "depleted pack not reported"
+    assert wait_until(v, lambda: v.mode == "RTL", 5)
+    v.close()

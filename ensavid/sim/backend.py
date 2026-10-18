@@ -5,6 +5,7 @@ Run next to the arduplane SITL binary started with --model JSON:127.0.0.1 (see s
 RC input: unless --no-rc is given the backend also acts as the RC receiver (like the CRSF link in
 the pilot profile). Stick values are changed by sending JSON to the control port, e.g.
     echo '{"rc_5": 2000}' | nc -u -w0 127.0.0.1 9003
+Also accepted: {"wind": [n, e, d]} in m/s and {"soc": 0.5} (battery state of charge 0..1).
 With --no-rc the vehicle only gets RC from MAVLink RC_CHANNELS_OVERRIDE, as with the ELRS
 MAVLink link in the laptop profile.
 """
@@ -53,6 +54,8 @@ class Backend:
             return
         if "wind" in msg:
             self.ac.wind = tuple(float(x) for x in msg["wind"])
+        if "soc" in msg:
+            self.ac.soc = max(0.0, min(1.0, float(msg["soc"])))
         if self.rc is not None:
             for key, value in msg.items():
                 if key.startswith("rc_"):

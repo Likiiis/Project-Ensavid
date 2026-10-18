@@ -20,7 +20,7 @@ Pliki dla 4.7.1 (target `MatekF405-Wing`):
 - [ ] Akcelerometr (6 pozycji) i poziom (`AHRS_TRIM_X`, `AHRS_TRIM_Y`)
 - [ ] Radio (min/max/trym `RCn_*`); sprawdź mapowanie kanałów (roll/pitch/gaz/yaw)
 - [ ] Napięcie: porównaj z wielometrem, popraw `BATT_VOLT_MULT`
-- [ ] Prąd: porównaj z pomiarami pod obciążeniem, popraw `BATT_AMP_PERVLT` 
+- [ ] Prąd: porównaj z pomiarami pod obciążeniem, popraw `BATT_AMP_PERVLT`. **Wymagane**: failsafe baterii liczy napięcie z kompensacją spadku (`BATT_FS_VOLTSRC=1`) na podstawie prądu 
 - [ ] Kompas M10Q-5883: kalibracja, `COMPASS_ORIENT` zgodnie ze strzałką modułu, wiatr/silniki OFF
 
 ## 4. GROUND TESTS

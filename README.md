@@ -17,7 +17,7 @@ Pełna lista połączeń sprzętowych (przewód po przewodzie): [`docs/wiring.md
 python3 -m venv .venv && . .venv/bin/activate
 pip install -e '.[dev]' 'empy==3.3.4' pexpect future dronecan intelhex
 firmware/build.sh all            # SITL + firmware na MatekF405-Wing (.cache/firmware-out/)
-pytest && pytest -m sitl         # testy jednostkowe + loty w symulacji
+tools/check.sh --sitl            # wszystkie sprawdzenia: parametry, testy, loty w symulacji (przed każdym pushem)
 sim/run_sitl.sh pilot            # symulacja do ręcznej zabawy
 ```
 

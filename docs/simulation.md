@@ -49,7 +49,8 @@ na zmierzone. Najważniejsze, w kolejności wpływu na wynik:
 
 ```
 pytest              # szybkie testy jednostkowe (parametry, preflight, fizyka), < 1 s
-pytest -m sitl      # pełne loty w SITL, ok. 5 min
+pytest -m sitl      # pełne loty w SITL, ok. 6 min
+tools/check.sh --sitl   # wszystko naraz (nie ma CI na GitHubie, uruchamiaj przed pushem)
 ```
 
 `pytest -m sitl` sprawdza:
@@ -64,9 +65,11 @@ pytest -m sitl      # pełne loty w SITL, ok. 5 min
 - Przechył przez ogon i różnicę ciągu działa w modelu: FBWA trzyma zadany przechył do `ROLL_LIMIT_DEG` (30°), RTL wraca nad start.
 - W profilu laptop **utrata samego laptopa nie wywołuje failsafe'u**, a utrata łącza ELRS daje ok. 2 s MANUAL na zerowym gazie, potem RTL.
   Szczegóły i odrzucona próba poprawki: `docs/control-modes.md`.
-- Przy pełnym gazie 4 silników model pobiera ok. 60 A. Napięcie 3S siada wtedy o ok. 1,5 V. Przy częściowo rozładowanym pakiecie próg
-  `BATT_LOW_VOLT=10,5 V` liczony z surowego napięcia (`BATT_FS_VOLTSRC=0`) może dać fałszywy failsafe baterii przy dłuższym pełnym gazie.
-  Do rozważenia po pomiarach: `BATT_FS_VOLTSRC=1` (napięcie z kompensacją spadku).
+- **Failsafe baterii, wprowadzone do baseline: `BATT_FS_VOLTSRC=1`.** Przy pakiecie naładowanym w połowie (11,45 V spoczynkowo)
+  wznoszenie na pełnym gazie (ok. 45 A, napięcie spada do ok. 10 V) z surowym napięciem (`=0`) dawało **fałszywy** alarm i RTL.
+  Co gorsze, gdy pilot wyszedł z tego RTL, później **naprawdę** pusty pakiet nie wywołał już żadnego alarmu. Z kompensacją spadku (`=1`)
+  fałszywego alarmu nie ma, a prawdziwe rozładowanie daje failsafe po `BATT_LOW_TIMER` (10 s) → RTL. Test: `pytest -m sitl -k battery`.
+  Warunek: kompensacja liczy opór pakietu z pomiaru prądu, więc `BATT_AMP_PERVLT` musi być skalibrowany (`docs/bring-up.md`).
 
 ## Ograniczenia modelu
 

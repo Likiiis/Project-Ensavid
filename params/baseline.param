@@ -71,7 +71,10 @@ BATT_LOW_TIMER,10
 BATT_LOW_VOLT,10.5
 BATT_CRT_VOLT,9.9
 BATT_ARM_VOLT,11.4
-BATT_FS_VOLTSRC,0
+# Sag-compensated voltage for the low/critical failsafe. Verified in SITL: with raw voltage a half-charged
+# pack falsely triggers "battery low" in a full-throttle climb (~45 A on 4 motors), and once the pilot leaves
+# that RTL a really empty pack is not reported again. Needs a calibrated current sensor (BATT_AMP_PERVLT).
+BATT_FS_VOLTSRC,1
 BATT_FS_LOW_ACT,1
 BATT_FS_CRT_ACT,1
 

@@ -52,7 +52,7 @@ S10 to pin „LED”.
 
 Silniki (DShot) i serwa (PWM) są w osobnych grupach, więc nic się nie wyklucza.
 
-Regulatory Jupiter 35A mają fabrycznie AM32 (wg opisu sklepu Rotorama; potwierdź w AM32 Configurator po przyjściu ESC).
+Regulatory Jupiter 35A: firmware AM32 (decyzja; wg opisu sklepu Rotorama fabrycznie).
 Baseline: DShot300 i `SERVO_DSHOT_ESC=1` (AM32). Płytka nie ma dwukierunkowego DShot, więc nie ma telemetrii RPM z ESC.
 Kierunek obrotu: `SERVO_BLH_RVMASK` (bez zamiany faz).
 

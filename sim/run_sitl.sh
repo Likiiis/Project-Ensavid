@@ -23,7 +23,12 @@ case "$PROFILE" in
 esac
 
 if (exec 3<>/dev/tcp/127.0.0.1/5760) 2>/dev/null; then
-    echo "TCP port 5760 is busy: another SITL is still running (it ignores SIGTERM, use kill -9)" >&2
+    pids="$(ps -eo pid=,args= | awk '$2 ~ /arduplane(-sitl-[^ ]*)?$/ {print $1}' | xargs)"
+    if [ -n "$pids" ]; then
+        echo "TCP port 5760 is busy: SITL is still running (PID $pids). Ctrl+C in its terminal, or: kill -9 $pids" >&2
+    else
+        echo "TCP port 5760 is busy: another program listens on it (ss -ltnp 'sport = :5760')" >&2
+    fi
     exit 1
 fi
 [ -f "$ROOT/.venv/bin/activate" ] && . "$ROOT/.venv/bin/activate"

@@ -43,7 +43,12 @@ fi
 
 # SITL's MAVLink TCP port (the UDP ports 9002/9003/14550 cannot be probed this way)
 if (exec 3<>/dev/tcp/127.0.0.1/5760) 2>/dev/null; then
-    bad "TCP port 5760 busy: an old SITL is still running" "kill -9 it (it ignores SIGTERM)"
+    pids="$(ps -eo pid=,args= | awk '$2 ~ /arduplane(-sitl-[^ ]*)?$/ {print $1}' | xargs)"
+    if [ -n "$pids" ]; then
+        bad "TCP port 5760 busy: SITL still running (PID $pids)" "Ctrl+C in its terminal, or: kill -9 $pids (it ignores SIGTERM)"
+    else
+        bad "TCP port 5760 busy: another program listens on it" "find it with: ss -ltnp 'sport = :5760'"
+    fi
 fi
 
 # Only needed to compile ArduPilot yourself (firmware/build.sh)

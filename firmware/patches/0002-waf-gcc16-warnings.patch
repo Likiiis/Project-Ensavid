@@ -1,0 +1,25 @@
+waf: keep GCC 14+ false-positive warnings non-fatal on GCC 16.2 and newer
+
+Plane-4.7.1 turns -Wmaybe-uninitialized, -Wformat-truncation and -Warray-bounds
+back into warnings only for GCC 14.0..16.1. GCC 16.2 (Fedora 44) still reports
+the same false positives (AC_PID.cpp, AC_Sprayer.cpp, AP_ADSB_Sagetech.cpp), so
+the SITL build stops on them. Drop the upper bound. Build flags only, the
+generated code is unchanged; the board build uses gcc-arm 10 and is not affected.
+
+diff --git a/Tools/ardupilotwaf/boards.py b/Tools/ardupilotwaf/boards.py
+index dbe4694..6e3954f 100644
+--- a/Tools/ardupilotwaf/boards.py
++++ b/Tools/ardupilotwaf/boards.py
+@@ -495,10 +495,10 @@ class Board:
+                 env.CFLAGS += [
+                     '-Werror=use-after-free',
+                 ]
+-            if self.cc_version_gte(cfg, 14, 0) and self.cc_version_lte(cfg, 16, 1):
++            if self.cc_version_gte(cfg, 14, 0):
+                 # the following warnings appear to be buggy in later compiler versions
+                 # https://github.com/ArduPilot/ardupilot/issues/33206
+-                # TODO: readdress following a 16.2+ release
++                # still false positives on GCC 16.2 (Fedora 44): keep them non-fatal
+                 env.CXXFLAGS += [
+                     '-Wno-error=maybe-uninitialized',
+                     '-Wno-error=format-truncation',

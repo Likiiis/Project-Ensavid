@@ -27,6 +27,7 @@ Wynik: `.cache/firmware-out/`
 | Plik | Co robi | Domyślnie |
 |---|---|---|
 | `0001-plane-roll-dt-gain.patch` | nowy parametr `ROLL_DT_GAIN` (0–100 %): wyjście regulatora przechyłu dokładane do rozdziału gazu lewy/prawy, niezależnie od `RUDD_DT_GAIN` (który idzie tylko od steru) | 0, czyli bez zmiany zachowania |
+| `0002-waf-gcc16-warnings.patch` | tylko system budowania: na GCC 16.2+ (np. Fedora 44) trzy znane fałszywe ostrzeżenia (`maybe-uninitialized`, `format-truncation`, `array-bounds`) zostają ostrzeżeniami, jak w 4.7.1 dla GCC 14.0–16.1; bez tego build SITL staje na `AC_PID.cpp` | kod wynikowy bez zmian; build płytki (gcc-arm 10) nie jest dotknięty |
 
 `ROLL_DT_GAIN` pozwala stroić udział silników w skręcie osobno od ogona. Fizycznie różnica ciągu nadal daje moment yaw,
 a przechył powstaje przez wznios (patrz `docs/hardware.md`), więc to strojenie, a nie nowe źródło przechyłu.
@@ -39,5 +40,5 @@ Sprawdzony testem `pytest -m sitl -k roll_dt`.
 - Jedna zmiana = jeden plik `NNNN-opis.patch` z opisem w nagłówku (`git apply` ignoruje tekst przed `diff --git`).
 - Zmiana powstaje w `.cache/ardupilot`, potem `git diff > firmware/patches/NNNN-....patch`; `firmware/build.sh` i tak cofa drzewo przed budową.
 - Nowe parametry: domyślnie wartość, która nie zmienia zachowania; wolny indeks w grupie parametrów sprawdź w źródłach tej wersji.
-- Każda łatka ma test w SITL.
+- Każda łatka zmieniająca działanie firmware ma test w SITL (łatki samego systemu budowania sprawdza udany build).
 - Przy zmianie wersji ArduPilota: podbij `ardupilot.version`, usuń `.cache/ardupilot`, zbuduj; łatki, które się nie nakładają, popraw.

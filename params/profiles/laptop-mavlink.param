@@ -1,0 +1,9 @@
+# Profile: control from a laptop GCS over the Pocket's ELRS link (ELRS link mode: MAVLink).
+# Load after baseline.param. Receiver RP1 V2 on SERIAL1 (R1/T1), 460800 baud as required by ExpressLRS.
+# Sticks still come from the Pocket (sent as RC_CHANNELS_OVERRIDE); the handset stays the safety pilot.
+SERIAL1_PROTOCOL,2
+SERIAL1_BAUD,460
+RSSI_TYPE,5
+# Losing the laptop heartbeat for FS_LONG_TIMEOUT triggers FS_LONG_ACTN (RTL).
+# Tracking starts only after the first heartbeat from the GCS.
+FS_GCS_ENABL,1

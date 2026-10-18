@@ -5,7 +5,7 @@
 | Matek F405-Wing V2 | kontroler lotu | zasilanie 9–30 V; pakiet 3S (progi baterii w baseline: 10,5 V ostrzeżenie, 9,9 V krytyczne) |
 | Matek M10Q-5883 | GPS (u-blox M10) + kompas QMC5883L | TX/RX → R3/T3 (`SERIAL3`); SDA/SCL → port I2C; 5 V i GND z płytki |
 | Matek ASPD-4525 | pitot, czujnik MS4525 | SDA/SCL, takie same I2C co kompas, brak kolizji na adresach |
-| RadioMaster RP1 V2 ELRS 2.4 GHz | odbiornik CRSF | TX odbiornika → R6, RX odbiornika → T6 (`SERIAL6`), 5 V i GND |
+| RadioMaster RP1 V2 ELRS 2.4 GHz | odbiornik ELRS (CRSF albo MAVLink) | TX odbiornika → R1, RX odbiornika → T1 (`SERIAL1`), 5 V i GND |
 | 4× Skystars Jupiter 35A | regulatory | sygnał → wyjścia 1–4, zasilanie z PDB  |
 | 4× A2212 1400KV | silniki |
 | 2× JX PDI-6221MG | serwa ogona | wyjście 5 (oś pitch) i 6 (oś yaw) |
@@ -26,12 +26,12 @@
 | Piny | UART | `SERIALn` | Użycie w baseline | Uwagi |
 |---|---|---|---|---|
 | USB | OTG1 | 0 | konfiguracja | |
-| R1/T1 | USART1 | 1 | MAVLink2 57600 (radio telemetrii) | DMA RX+TX |
+| R1/T1 | USART1 | 1 | odbiornik RP1 V2: CRSF (profil pilot) lub MAVLink2 460800 (profil laptop) | DMA RX+TX, wymagane przy 460800 |
 | – | – | 2 | – | pusty w hwdef |
 | R3/T3 | USART3 | 3 | GPS M10Q (115200, auto-config) | DMA RX+TX |
 | R4/T4 | UART4 | 4 | wolny (domyślnie GPS2) | brak DMA na RX |
 | R5/T5 | UART5 | 5 | wolny | brak DMA na RX |
-| R6/T6 | USART6 | 6 | odbiornik CRSF/ELRS (`SERIAL6_PROTOCOL=23`) | brak DMA na RX – OK dla CRSF |
+| R6/T6 | USART6 | 6 | wolny (`SERIAL6_PROTOCOL=-1`) | brak DMA na RX |
 | R2 | USART2 | 7 | nieużywany | `SERIAL7` istnieje tylko przy `BRD_ALT_CONFIG=1`; domyślnie R2 to wejście timerowe dla SBUS/PPM, a CRSF/ELRS wymaga prawdziwego UART |
 
 ## Wyjścia servo/silniki

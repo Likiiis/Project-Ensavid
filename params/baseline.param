@@ -1,6 +1,7 @@
 # Project Ensavid - ArduPlane baseline
 # FC: Matek F405-Wing (V2), target MatekF405-Wing, ArduPlane 4.7.1 (see ardupilot.version)
 #
+# Load order: baseline.param, then exactly one profile from params/profiles/ (pilot or laptop control).
 # Battery: 3S LiPo (thresholds below). Pack capacity is pack-specific: set BATT_CAPACITY (mAh) separately.
 # Only values that are hardware-specific, safety-relevant, or pinned on purpose are listed;
 # everything else stays at firmware default. Airframe-specific tuning is NOT part of the
@@ -11,19 +12,20 @@
 # differential thrust of 4 motors: a push-pull pair on each side (left pair = ThrottleLeft,
 # right pair = ThrottleRight). All four motors produce forward thrust.
 # Gear: Matek M10Q-5883 GPS/compass on SERIAL3 + I2C, Matek ASPD-4525 pitot on I2C,
-# RadioMaster RP1 V2 ELRS (CRSF) on SERIAL6, 4x ESC on DShot, telemetry radio on SERIAL1.
+# RadioMaster RP1 V2 ELRS on SERIAL1 (CRSF or MAVLink, set by the profile), 4x ESC on DShot.
 
 # --- Serial ports (SERIAL0=USB, 1=USART1 R1/T1, 3=USART3 R3/T3, 6=USART6 R6/T6)
-SERIAL1_PROTOCOL,2
-SERIAL1_BAUD,57
+# SERIAL1 (receiver) is set by the profile. UART6 is unused: the receiver sits on UART1 for RX DMA.
 SERIAL3_PROTOCOL,5
 SERIAL3_BAUD,115
-SERIAL6_PROTOCOL,23
+SERIAL6_PROTOCOL,-1
 
-# --- RC input and flight modes (3-position switch on CH5: low=MANUAL, mid=FBWA, high=RTL)
+# --- RC input and flight modes (3-position switch on CH6: low=MANUAL, mid=FBWA, high=RTL)
+# ELRS sends CH5 (AUX1) as a 2-position arm channel in Hybrid/Wide switch modes, so modes live
+# on CH6 and CH5 is the arm switch (~1000 disarmed, ~2000 armed).
 # RUDDER_ONLY: the roll stick must be sent to CH4 (RCMAP_YAW) in the transmitter mixer.
-RSSI_TYPE,3
-FLTMODE_CH,5
+FLTMODE_CH,6
+RC5_OPTION,153
 FLTMODE1,0
 FLTMODE2,0
 FLTMODE3,5
@@ -37,11 +39,25 @@ THR_FS_VALUE,950
 FS_SHORT_ACTN,0
 FS_LONG_ACTN,1
 FS_LONG_TIMEOUT,5
-FS_GCS_ENABL,0
 
-# --- Arming (all pre-arm checks on; arm with right rudder, disarm only via switch/GCS)
+# --- MAVLink streams on the receiver port in the laptop profile
+# SERIAL1 is the 2nd MAVLink channel after USB, so its streams are MAV2_* (MAV1_* is USB).
+# Values follow the ExpressLRS MAVLink guide (ADSB, PARAMS, RAW_CTRL off). Unused in the pilot profile.
+MAV2_RAW_SENS,1
+MAV2_EXT_STAT,1
+MAV2_RC_CHAN,1
+MAV2_RAW_CTRL,0
+MAV2_POSITION,1
+MAV2_EXTRA1,1
+MAV2_EXTRA2,1
+MAV2_EXTRA3,1
+MAV2_PARAMS,0
+MAV2_ADSB,0
+
+# --- Arming (all pre-arm checks on; arm/disarm with the CH5 switch or the GCS)
+# Rudder arming is off: with RUDDER_ONLY the roll stick drives CH4, so "right rudder" would be roll.
 ARMING_REQUIRE,1
-ARMING_RUDDER,1
+ARMING_RUDDER,0
 ARMING_SKIPCHK,0
 
 # --- Battery monitor (board defaults from hwdef; verify against a multimeter)

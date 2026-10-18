@@ -31,13 +31,13 @@ Oznaczenia padów FC: `VBAT`, `GND`, `5V`, `Vx` (BEC serw), `DA1/CL1`, `DA2/CL2`
 | S4 | M10Q-5883 `CL` | `CL2` | I²C SCL, kompas QMC5883L | | Matek |
 | S5 | ASPD-4525 `SDA` | `DA2` | I²C SDA, pitot MS4525 | `ARSPD_TYPE=1`, `ARSPD_USE=1` | Matek |
 | S6 | ASPD-4525 `SCL` | `CL2` | I²C SCL, pitot MS4525 | domyślnie `ARSPD_BUS=1` (czyli I2C2) | Matek, ArduPilot |
-| S7 | RP1 V2 `TX` | `R6` | CRSF, odbiornik → FC | `SERIAL6_PROTOCOL=23` (RCIN) | założenie |
-| S8 | RP1 V2 `RX` | `T6` | CRSF, FC → odbiornik (telemetria) | | założenie |
-| S9 | (opcjonalnie) radio telemetrii `TX` | `R1` | MAVLink2 | `SERIAL1_PROTOCOL=2`, `SERIAL1_BAUD=57` | założenie |
-| S10 | (opcjonalnie) radio telemetrii `RX` | `T1` | MAVLink2 | | założenie |
+| S7 | RP1 V2 `TX` | `R1` | odbiornik → FC (CRSF albo MAVLink) | zależnie od profilu: `SERIAL1_PROTOCOL=23` (pilot) lub `=2` (laptop) | ELRS |
+| S8 | RP1 V2 `RX` | `T1` | FC → odbiornik (telemetria) | | ELRS |
 
 Złącza producenta: M10Q-5883 ma JST-GH-6P (`5V`, `RX`, `TX`, `CL`, `DA`, `G`), ASPD-4525 ma JST-GH-4P (`5V`, `SCL`, `SDA`, `GND`).
-Kompas i pitot dzielą jedną magistralę I2C2, więc potrzebny jest rozgałęźnik albo wspólny punkt lutowniczy. S9/S10: radia telemetrii nie ma na liście części.
+Kompas i pitot dzielą jedną magistralę I2C2, więc potrzebny jest rozgałęźnik albo wspólny punkt lutowniczy.
+Odbiornik jest na UART1, bo ma DMA na odbiorze: tryb MAVLink w ELRS pracuje z prędkością 460800 i ELRS zaleca port z DMA.
+To samo okablowanie służy obu trybom sterowania (`docs/control-modes.md`).
 
 Adresy na magistrali: kompas QMC5883L `0x0D`, pitot MS4525 `0x28`, barometr na płytce `0x76` (na I2C1). Żadne się nie kolidują.
 
@@ -81,7 +81,7 @@ zamianą dowolnych dwóch faz albo w konfiguracji ESC. Pchający silnik potrzebu
 
 ## 5. Piny wolne
 
-`R4/T4` (UART4, domyślnie GPS2), `R5/T5` (UART5), `R2`/`SBUS` (wejście RC SBUS/PPM, w baseline nieużywane, bo odbiornik jest na UART6),
+`R4/T4` (UART4, domyślnie GPS2), `R5/T5` (UART5), `R6/T6` (UART6, w baseline wyłączony), `R2`/`SBUS` (wejście RC SBUS/PPM, w baseline nieużywane, bo odbiornik jest na UART1),
 `S7`, `S8`, `S9` (pad), `LED` (wyjście 10), `BUZ` (buzzer), pad RSSI, `DA1/CL1` (I²C1 z barometrem na płytce), `3V3` (BEC 3,3 V, 500 mA).
 
 ## 6. Ostatnia kontrola przed pierwszym zasileniem

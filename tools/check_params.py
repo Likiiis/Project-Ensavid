@@ -2,11 +2,13 @@
 """Validate ArduPilot .param files against the pinned firmware's parameter metadata.
 
 Checks: unknown names, non-numeric values, duplicates, out-of-range values, parameters of
-features that are compiled out of the MatekF405-Wing build, overlays that override the
-baseline. Warns on deprecated/renamed names and on values outside a listed enum.
+features that are compiled out of the MatekF405-Wing build, profiles that override the
+baseline, and profiles that do not all set the same parameters (switching profiles must
+overwrite every value the other profile set). Warns on deprecated/renamed names and on
+values outside a listed enum.
 
 Usage:
-    python3 tools/check_params.py                  # baseline + all overlays
+    python3 tools/check_params.py                  # baseline + all profiles
     python3 tools/check_params.py FILE [FILE ...]  # specific files
     python3 tools/check_params.py --metadata apm.pdef.xml
 """
@@ -134,22 +136,31 @@ def main():
     pin = read_pin()
     meta = load_metadata(args.metadata, pin)
     base = os.path.join(ROOT, "params", "baseline.param")
-    overlays_dir = os.path.join(ROOT, "params", "overlays")
-    overlays = sorted(
-        os.path.join(overlays_dir, f) for f in os.listdir(overlays_dir) if f.endswith(".param")
-    ) if os.path.isdir(overlays_dir) else []
-    files = args.files or [base] + overlays
+    profiles_dir = os.path.join(ROOT, "params", "profiles")
+    profiles = sorted(
+        os.path.join(profiles_dir, f) for f in os.listdir(profiles_dir) if f.endswith(".param")
+    ) if os.path.isdir(profiles_dir) else []
+    files = args.files or [base] + profiles
 
     errors, warnings, parsed = [], [], {}
     for path in files:
         parsed[path] = check_file(path, meta, errors, warnings)
 
-    # An overlay must not silently override the baseline.
+    # A profile must not silently override the baseline.
     if base in parsed:
         for path, params in parsed.items():
             if path != base:
                 for name in sorted(set(params) & set(parsed[base])):
                     errors.append("%s: %s also set in baseline.param" % (os.path.relpath(path, ROOT), name))
+
+    # Every profile must set the same parameters, so loading one overwrites the other.
+    others = [p for p in parsed if p != base]
+    if len(others) > 1:
+        keys = {p: set(parsed[p]) for p in others}
+        union = set().union(*keys.values())
+        for path in others:
+            for name in sorted(union - keys[path]):
+                errors.append("%s: %s is set by another profile but not here" % (os.path.relpath(path, ROOT), name))
 
     for w in warnings:
         print("warning: " + w)

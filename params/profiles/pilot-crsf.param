@@ -1,0 +1,8 @@
+# Profile: control from the RadioMaster Pocket (ELRS link mode: Normal, protocol CRSF).
+# Load after baseline.param. Receiver RP1 V2 on SERIAL1 (R1/T1).
+# Laptop works only over USB on the ground; there is no MAVLink over the radio link.
+# SERIAL1_BAUD is ignored by CRSF (fixed rate); it is listed so this profile overwrites the laptop one.
+SERIAL1_PROTOCOL,23
+SERIAL1_BAUD,115
+RSSI_TYPE,3
+FS_GCS_ENABL,0

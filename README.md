@@ -7,7 +7,8 @@ Pełna lista połączeń sprzętowych (przewód po przewodzie): [`docs/wiring.md
 ## Set-up
 
 1. Wgraj firmware (patrz `docs/bring-up.md`, krok 1).
-2. W Mission Plannerze / MAVProxy wczytaj `params/baseline.param`. (Soft z ardupilota)
+2. W Mission Plannerze / MAVProxy wczytaj `params/baseline.param`, a potem **jeden** profil z `params/profiles/`:
+   `pilot-crsf.param` (sterowanie z pilota) albo `laptop-mavlink.param` (sterowanie z laptopa). Opis: [`docs/control-modes.md`](docs/control-modes.md).
 3. Zrestartuj FC i przejdź checklistę z `docs/bring-up.md`.
 
 ## Walidacja parametrów
@@ -20,8 +21,9 @@ python3 tools/check_params.py
 
 - Sterowanie: ogon obracany dwoma serwami (pitch → `Elevator`, yaw → `Rudder`), Roll przez ster kierunku (`RUDDER_ONLY`) wspierany różnicą ciągu lewy/prawy. Drążek roll musi iść na CH4 w nadajniku.
 - Napęd: 4 silniki A2212 1400KV, regulatory Jupiter 35A na DShot300 (wyjścia 1–4). Po dwa z każdej strony, jeden ciągnący i jeden pchający, wszystkie dają ciąg do przodu. Protokół DShot to założenie, bo nie znam firmware regulatorów.
-- Odbiornik RadioMaster RP1 V2 (ELRS, CRSF) na UART6; telemetria na UART1; GPS Matek M10Q-5883 na UART3 i I2C; pitot Matek ASPD-4525 na I2C.
-- Przełącznik trybów 3-pozycyjny na CH5: MANUAL / FBWA / RTL.
+- Aparatura RadioMaster Pocket (ELRS) + odbiornik RP1 V2 na UART1. Dwa tryby: z pilota (CRSF) i z laptopa (MAVLink przez ELRS i WiFi Pocket).
+- GPS Matek M10Q-5883 na UART3 i I2C; pitot Matek ASPD-4525 na I2C.
+- CH5: przełącznik uzbrajania (ELRS przesyła CH5 jako 2-pozycyjny). CH6: przełącznik trybów 3-pozycyjny MANUAL / FBWA / RTL.
 - Pakiet LiPo 3S.
 
 Wartości zależne od konkretnego płatowca (prędkości, trymy, PID-y, kierunki serw, pojemność pakietu)

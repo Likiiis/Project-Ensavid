@@ -11,8 +11,8 @@ Pliki dla 4.7.1 (target `MatekF405-Wing`):
 
 ## 2. PARAMETRY
 
-1. Wczytaj `params/baseline.param`. Zapisz, a nastepnie zrestartuj FC.
-2. Sprawdź w narzędziu, że `SERIAL6_PROTOCOL=23`, tryby lotu na CH5 działają zgodnie z komentarzem w pliku.
+1. Wczytaj `params/baseline.param`, potem jeden profil z `params/profiles/` (pilot albo laptop, patrz `docs/control-modes.md`). Zapisz, a nastepnie zrestartuj FC.
+2. Sprawdź w narzędziu, że `SERIAL1_PROTOCOL` zgadza się z profilem (23 pilot / 2 laptop), CH5 uzbraja, a tryby lotu na CH6 działają zgodnie z komentarzem w pliku.
 3. Ustaw `BATT_CAPACITY` (mAh) zgodnie z pakietem.
 
 ## 3. KALIBRACJE PRZED LOTEM
@@ -25,12 +25,12 @@ Pliki dla 4.7.1 (target `MatekF405-Wing`):
 
 ## 4. GROUND TESTS
 
-- [ ] Nadajnik: drążek roll wysyłaj na **CH4** (miks w EdgeTX/OpenTX), pitch na CH2, gaz na CH3; sprawdź w sofcie, że kanały zgadzają się z `RCMAP_*`. ELRS: ten sam bind phrase w nadajniku i RP1 V2, link działa, CRSF widoczny na `SERIAL6`
+- [ ] Nadajnik: drążek roll wysyłaj na **CH4** (miks w EdgeTX/OpenTX), pitch na CH2, gaz na CH3, **CH5 przełącznik uzbrajania (2-poz.), CH6 przełącznik trybów (3-poz.)**; sprawdź w sofcie, że kanały zgadzają się z `RCMAP_*`. ELRS: ten sam bind phrase w nadajniku i RP1 V2, link działa, odbiornik widoczny na `SERIAL1`, *Link Mode* zgodny z profilem
 - [ ] Ogon: ustaw mechaniczne ograniczenia i `SERVO5/6_MIN/MAX/TRIM` **przed** podłączeniem cięgien do pełnego zakresu serw. Odwróć `SERVOn_REVERSED` gdzie trzeba
 - [ ] Silniki (BEZ ŚMIGIEŁ): DShot300 działa, wszystkie 4 reagują na gaz dopiero po uzbrojeniu, brak ruchu po rozbrojeniu. Kierunek obrotu każdego silnika (w razie potrzeby zmień w ESC przez passthrough lub zamień dwie fazy), potem dobierz śmigła tak, żeby **dprzeni i tylny silnik każdej pary dawały ciąg do przodu**
 - [ ] Różnicowy ciąg: w MANUAL wychyl ster kierunku w prawo → silniki prawe zwalniają, lewe przyspieszają (samolot ma skręcać w prawo). Jeśli odwrotnie, zamień funkcje 73/74 między parami albo ustaw ujemny kierunek steru
 - [ ] Pitot: bez wiatru ciśnienie ≈ 0 m/s; dmuchnij w rurkę Pitota (wartość rośnie), zakryj otwór (nie zmienia się samoczynnie). Jeśli sensor się nie wykrywa, zmień `ARSPD_BUS`. Dopiero potem zostaw `ARSPD_USE=1`. Zweryfikować czy TEN punkt to prawda z fizycznym HW. Nigdy nie robiłem z pitotem
-- [ ] Failsafe RC: wyłącz nadajnik → FC przechodzi w failsafe (`THR_FAILSAFE`, `FS_SHORT_ACTN`/`FS_LONG_ACTN`)
+- [ ] Failsafe RC: wyłącz nadajnik → FC przechodzi w failsafe (`THR_FAILSAFE`, `FS_SHORT_ACTN`/`FS_LONG_ACTN`). W profilu laptop dodatkowo testy z `docs/control-modes.md` (wygasanie override, utrata laptopa)
 - [ ] Failsafe baterii: ustaw tymczasowo `BATT_LOW_VOLT` powyżej bieżącego napięcia i sprawdź reakcję
 - [ ] Pre-arm: wszystkie testy przechodzą bez omijania (`ARMING_SKIPCHK=0`), GPS ma fix, home ustawiony
 - [ ] Środek ciężkości zgodny z planem producenta płatowca

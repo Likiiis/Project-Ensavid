@@ -7,13 +7,13 @@
 # laptop : no receiver RC, SERIAL1 streams MAVLink to UDP 14550 like the Pocket backpack does.
 #          GCS: udpin:0.0.0.0:14550 (same as the real Pocket), RC via RC_CHANNELS_OVERRIDE.
 #
-# The SITL binary comes from firmware/build.sh, so the sim runs the same patched code as the board.
+# SITL binary: $ENSAVID_SITL_BIN, else a local build (firmware/build.sh sitl, same patched code as the
+# board), else the prebuilt static one downloaded by sim/get_sitl.sh.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PROFILE="${1:-pilot}"
 shift || true
-BIN="$ROOT/.cache/ardupilot/build/sitl/bin/arduplane"
 HOME_LOC="${SITL_HOME:--35.363261,149.165230,584,0}"   # ArduPilot test field (CMAC); heading 0 = runway north
 
 case "$PROFILE" in
@@ -22,12 +22,16 @@ case "$PROFILE" in
     *) echo "unknown profile: $PROFILE (pilot|laptop)" >&2; exit 2 ;;
 esac
 
-[ -x "$BIN" ] || "$ROOT/firmware/build.sh" sitl
 if (exec 3<>/dev/tcp/127.0.0.1/5760) 2>/dev/null; then
     echo "TCP port 5760 is busy: another SITL is still running (it ignores SIGTERM, use kill -9)" >&2
     exit 1
 fi
 [ -f "$ROOT/.venv/bin/activate" ] && . "$ROOT/.venv/bin/activate"
+BIN="$(cd "$ROOT" && python3 -c 'from ensavid.sim import sitl_binary; print(sitl_binary() or "")')"
+if [ -z "$BIN" ]; then
+    echo "no SITL binary: run sim/get_sitl.sh (download, no compiling) or firmware/build.sh sitl (build)" >&2
+    exit 1
+fi
 
 RUN_DIR="$ROOT/.cache/sitl-run/$PROFILE"
 mkdir -p "$RUN_DIR"

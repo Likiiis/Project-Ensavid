@@ -10,11 +10,25 @@ w parach push-pull (wyjścia 1–4, `ThrottleLeft`/`ThrottleRight`) i przechył 
 
 ## Instalacja (Linux, raz)
 
+**A. Bez kompilacji (zalecane, Linux x86_64):** gotowy, statyczny SITL z łatkami projektu z gałęzi `prebuilt`.
 ```
 python3 -m venv .venv && . .venv/bin/activate
-pip install -e '.[dev]' 'empy==3.3.4' pexpect future dronecan intelhex
+pip install -e '.[dev]'
+sim/get_sitl.sh                 # pobiera binarium przez git (repo prywatne), sprawdza SHA-256 z sim/prebuilt-sitl.sha256
+```
+
+**B. Kompilacja u siebie** (potrzebne m.in. przy zmianie łatek firmware):
+```
+pip install 'empy==3.3.4' pexpect future dronecan intelhex
 firmware/build.sh sitl          # pobiera ArduPilot 4.7.1 do .cache/, nakłada łatki, buduje SITL (kilka minut)
 ```
+
+Gdy coś nie działa: `tools/doctor.sh` sprawdza Pythona, venv, binarium SITL, wolne porty i wymagania kompilacji
+(m.in. `empy` 3.3.4: wersja 4.x psuje build ArduPilota) i podaje polecenie naprawy dla każdego braku.
+
+Kolejność wyboru binarium: zmienna `ENSAVID_SITL_BIN`, lokalny build (B), pobrane (A). Po zmianie łatek w `firmware/patches/`
+nowe binarium do `prebuilt` buduje się poleceniem `firmware/build.sh sitl-release`; `sim/get_sitl.sh` ostrzega, gdy pobrane
+pochodzi ze starszego zestawu łatek.
 
 ## Uruchomienie
 

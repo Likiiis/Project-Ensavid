@@ -4,6 +4,7 @@
 #   firmware/build.sh sitl     # SITL binary for sim/run_sitl.sh (same patched code as the board)
 #   firmware/build.sh board    # MatekF405-Wing: .apj and _with_bl.hex in .cache/firmware-out/
 #   firmware/build.sh all
+#   firmware/build.sh sitl-release   # static SITL binary for computers that cannot build ArduPilot
 #
 # Source tree: .cache/ardupilot (cloned on first use, tag Plane-<VERSION> from ardupilot.version).
 # Tracked files in that tree are reset before the patches are applied: do not edit it by hand,
@@ -12,7 +13,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TARGET="${1:-}"
-case "$TARGET" in sitl|board|all) ;; *) echo "usage: $0 sitl|board|all" >&2; exit 2 ;; esac
+case "$TARGET" in sitl|board|all|sitl-release) ;; *) echo "usage: $0 sitl|board|all|sitl-release" >&2; exit 2 ;; esac
 
 VERSION="$(sed -n 's/^VERSION=//p' "$ROOT/ardupilot.version")"
 BOARD="$(sed -n 's/^TARGET=//p' "$ROOT/ardupilot.version")"
@@ -30,6 +31,11 @@ if [ -z "$have" ] && ! git -C "$SRC" tag --points-at HEAD | grep -qx "$TAG"; the
     echo "$SRC is not at $TAG; remove it and re-run to clone the pinned version" >&2
     exit 1
 fi
+
+# identifies the patch set a binary was built with (empty set -> digest of nothing)
+patch_digest() {
+    cat "$ROOT"/firmware/patches/*.patch 2>/dev/null | sha256sum | cut -d' ' -f1
+}
 
 git -C "$SRC" checkout -q -- .
 for p in "$ROOT"/firmware/patches/*.patch; do
@@ -67,7 +73,22 @@ build_board() {
     } > "$OUT/BUILD_INFO.txt"
     cat "$OUT/BUILD_INFO.txt"
 }
+build_sitl_release() {
+    ./waf configure --board sitl --static
+    ./waf plane
+    mkdir -p "$OUT"
+    local name="arduplane-sitl-$VERSION-linux-x86_64"
+    cp build/sitl/bin/arduplane "$OUT/$name"
+    (cd "$OUT" && sha256sum "$name" > "$name.sha256")
+    {
+        echo "ArduPlane $VERSION SITL, static, linux x86_64"
+        echo "patches-sha256: $(patch_digest)"
+        cat "$OUT/$name.sha256"
+    } > "$OUT/$name.info"
+    cat "$OUT/$name.info"
+}
 case "$TARGET" in
+    sitl-release) build_sitl_release ;;
     sitl) build_sitl ;;
     board) build_board ;;
     all) build_sitl; build_board ;;

@@ -1,7 +1,7 @@
 """End-to-end tests: ArduPlane 4.7.1 SITL + the Ensavid physics backend + the ground tool.
 
 Slow (about 2 minutes each). Run with:  pytest -m sitl
-Needs the SITL binary (firmware/build.sh sitl).
+Needs a SITL binary: sim/get_sitl.sh (prebuilt) or firmware/build.sh sitl.
 """
 import json
 import math
@@ -19,10 +19,10 @@ from ensavid import ROOT
 from ensavid.gcs import preflight as PF
 from ensavid.gcs.cli import collect_snapshot
 from ensavid.gcs.link import Vehicle
+from ensavid.sim import sitl_binary
 
-BIN = os.path.join(ROOT, ".cache", "ardupilot", "build", "sitl", "bin", "arduplane")
 pytestmark = [pytest.mark.sitl,
-              pytest.mark.skipif(not os.path.exists(BIN), reason="SITL binary missing: firmware/build.sh sitl")]
+              pytest.mark.skipif(sitl_binary() is None, reason="no SITL binary: sim/get_sitl.sh or firmware/build.sh sitl")]
 
 
 @pytest.fixture

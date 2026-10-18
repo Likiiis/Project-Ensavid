@@ -1,0 +1,66 @@
+import math
+import os
+import struct
+
+from ensavid import ROOT
+from ensavid.sim import vec
+from ensavid.sim.backend import MAGIC_16, parse_servo_packet
+from ensavid.sim.model import GRAVITY, Aircraft, Airframe
+
+AF = Airframe.load(os.path.join(ROOT, "sim", "airframe.json"))
+IDLE = [1000, 1000, 1000, 1000, 1500, 1500] + [0] * 10
+
+
+def run(ac, pwm, seconds, dt=0.02):
+    for _ in range(int(seconds / dt)):
+        ac.step(dt, pwm)
+
+
+def airborne():
+    ac = Aircraft(AF)
+    run(ac, [2000] * 4 + [1500, 1500] + [0] * 10, 6)
+    assert not ac.on_ground
+    return ac
+
+
+def test_at_rest_accelerometer_reads_minus_g():
+    ac = Aircraft(AF)
+    run(ac, IDLE, 1)
+    assert ac.pos == (0.0, 0.0, 0.0)
+    assert abs(ac.accel_body[2] + GRAVITY) < 1e-6 and abs(ac.accel_body[0]) < 1e-6
+
+
+def test_full_throttle_takes_off():
+    ac = airborne()
+    assert -ac.pos[2] > 5 and ac.airspeed > 10
+
+
+def test_right_rudder_yaws_and_rolls_right():
+    ac = airborne()
+    r0, _, y0 = vec.q_to_euler(ac.q)
+    run(ac, [1600] * 4 + [1500, 1800] + [0] * 10, 1.5)
+    r1, _, y1 = vec.q_to_euler(ac.q)
+    assert y1 - y0 > math.radians(10)   # nose right
+    assert r1 > math.radians(10)        # roll follows through the dihedral effect
+
+
+def test_left_motors_stronger_yaw_right():
+    ac = airborne()
+    _, _, y0 = vec.q_to_euler(ac.q)
+    run(ac, [1900, 1900, 1400, 1400, 1500, 1500] + [0] * 10, 1.0)
+    _, _, y1 = vec.q_to_euler(ac.q)
+    assert y1 - y0 > math.radians(3)
+
+
+def test_elevator_up_pitches_up():
+    a, b = airborne(), airborne()
+    run(a, [1700] * 4 + [1800, 1500] + [0] * 10, 0.5)
+    run(b, [1700] * 4 + [1500, 1500] + [0] * 10, 0.5)
+    assert vec.q_to_euler(a.q)[1] > vec.q_to_euler(b.q)[1]
+
+
+def test_servo_packet_parsing():
+    pwm = list(range(1000, 1016))
+    data = struct.pack("<HHI16H", MAGIC_16, 400, 7, *pwm)
+    assert parse_servo_packet(data) == (400, 7, pwm)
+    assert parse_servo_packet(b"\x00" * 40) is None

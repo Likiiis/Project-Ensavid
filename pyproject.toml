@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ensavid"
+version = "0.1.0"
+description = "Ground software and simulation for the Ensavid ArduPlane airframe"
+requires-python = ">=3.10"
+dependencies = ["pymavlink>=2.4"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+ensavid = "ensavid.gcs.cli:main"
+ensavid-sim = "ensavid.sim.backend:main"
+
+[tool.setuptools.packages.find]
+include = ["ensavid*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not sitl'"
+markers = ["sitl: starts ArduPlane SITL with the physics backend (slow, run with: pytest -m sitl)"]

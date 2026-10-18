@@ -1,0 +1,58 @@
+# Oprogramowanie naziemne
+
+## Stacja naziemna: propozycje (Linux)
+
+| Program | Rola | Uwagi |
+|---|---|---|
+| **QGroundControl** | główna stacja: mapa, misje, parametry, kalibracje | natywnie na Linux (AppImage). Z ELRS: UDP 14550 łączy się samo; po USB do Pocket na Linux nie zaznaczaj *Force DTR Low* |
+| **MAVProxy** | konsola + rozdzielacz MAVLink | Python, natywnie na Linux; pozwala podłączyć naraz QGC i własne skrypty do jednego łącza ELRS |
+| **Mission Planner** | najpełniejsza stacja dla ArduPilota | program dla Windows; na Linux przez Mono działa częściowo. Gdy potrzebna konkretna funkcja (np. niektóre kalibracje), maszyna wirtualna z Windows |
+| **`ensavid`** (to repo) | preflight, porównanie i wgrywanie parametrów z repo, status | uzupełnia stację naziemną, nie zastępuje jej |
+
+Proponowany zestaw: **QGroundControl + `ensavid`**, a MAVProxy wtedy, gdy przez ELRS ma działać jednocześnie QGC i skrypt:
+```
+mavproxy.py --master=udpin:0.0.0.0:14550 --out=udp:127.0.0.1:14551 --out=udp:127.0.0.1:14552
+# QGC: UDP 14551,  ensavid: --link udpin:0.0.0.0:14552
+```
+
+## `ensavid`: instalacja
+
+```
+python3 -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]'
+```
+
+## Polecenia
+
+| Polecenie | Co robi |
+|---|---|
+| `ensavid --link usb preflight` | automatyczna kontrola przed lotem, kod wyjścia 1 przy błędzie |
+| `ensavid --link usb params diff [--profile pilot\|laptop]` | różnice między FC a `baseline.param` + profilem (profil wykrywa sam z `SERIAL1_PROTOCOL`) |
+| `ensavid --link usb params push --profile laptop` | wgrywa tylko różniące się parametry, po potwierdzeniu; odmawia, gdy samolot jest uzbrojony |
+| `ensavid --link elrs status --watch` | status co sekundę: tryb, wysokość, prędkość, GPS, bateria, RSSI |
+
+Łącza (`--link`): `usb` (`/dev/ttyACM0`), `elrs` (UDP 14550 z Backpacka Pocket, profil laptop), `sitl`, `sitl-elrs`
+albo dowolny adres pymavlink (np. `/dev/ttyACM1`, `udpin:0.0.0.0:14552`). Dla SITL dodaj `--sim`, żeby oczekiwane były też
+różnice z `sim/sitl.param`.
+
+Pady `5V` FC nie są zasilane z USB: do `preflight` przez USB podłącz akumulator, inaczej GPS, pitot i odbiornik nie ruszą.
+
+### Co sprawdza `preflight`
+
+| Test | Błąd, gdy |
+|---|---|
+| firmware | wersja ArduPlane ≠ `ardupilot.version` |
+| vehicle, disarmed | to nie samolot albo jest uzbrojony |
+| profile | `SERIAL1_PROTOCOL` nie pasuje do profilu, albo łączysz się przez ELRS, a FC ma profil pilot |
+| parameters | jakikolwiek parametr różni się od repo |
+| firmware features | parametru z repo nie ma w firmware (na SITL tylko ostrzeżenie: brak DShot w SITL) |
+| gps, ekf | brak fixu 3D (ostrzeżenie poniżej 6 satelitów), EKF niegotowy |
+| battery | napięcie poniżej `BATT_ARM_VOLT` (ostrzeżenie w zakresie +0,3 V) |
+| prearm | testy przed uzbrojeniem ArduPilota nie przechodzą (z treścią komunikatów `PreArm`) |
+| airspeed | ostrzeżenie, gdy na ziemi pitot pokazuje ≥ 3 m/s |
+| rc | mniej niż 6 kanałów; ostrzeżenie, gdy przełącznik uzbrajania CH5 jest w górze |
+
+## Typowe użycie
+
+1. Zmiana profilu: `ensavid --link usb params push --profile laptop`, restart FC, *Link Mode* w Pocket (patrz `docs/control-modes.md`).
+2. Przed każdym lotem: `ensavid --link usb preflight` (albo `--link elrs` w profilu laptop).
+3. W locie (profil laptop): QGroundControl po UDP; `ensavid status --watch` przez rozdzielacz MAVProxy.

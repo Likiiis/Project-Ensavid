@@ -1,0 +1,38 @@
+{
+  "_comment": "Ensavid airframe for the SITL physics backend. Every number marked ESTIMATE is a placeholder until the real airframe is measured; replace them and re-run the sim. Body axes: x forward, y right, z down.",
+
+  "mass_kg": 2.0,
+  "inertia_kgm2": {"ixx": 0.15, "iyy": 0.12, "izz": 0.25},
+  "wing": {"area_m2": 0.40, "span_m": 1.6, "chord_m": 0.25, "oswald": 0.8},
+  "_estimates": ["mass_kg", "inertia_kgm2", "wing", "aero", "motors.thrust_max_n", "motors.current_max_a", "motors.y_m", "tail"],
+
+  "aero": {
+    "cl0": 0.30, "cl_alpha": 5.0, "alpha_stall_rad": 0.26, "stall_sharpness": 50.0,
+    "cd0": 0.045,
+    "cy_beta": -0.6, "cy_dr": -0.15,
+    "cl_beta": -0.08, "_cl_beta": "dihedral effect: roll caused by sideslip. The airframe rolls only through this term, so it decides whether rudder-only roll works at all",
+    "cl_p": -0.45, "cl_r": 0.10, "cl_dr": -0.02,
+    "cm0": 0.02, "cm_alpha": -0.6, "cm_q": -12.0, "cm_de": 0.9,
+    "cn_beta": 0.08, "cn_p": -0.03, "cn_r": -0.12, "cn_dr": 0.08
+  },
+
+  "tail": {
+    "pitch_channel": 5, "yaw_channel": 6,
+    "pitch_max_rad": 0.35, "yaw_max_rad": 0.35,
+    "servo_tau_s": 0.05,
+    "_sign": "PWM above 1500 = nose up (pitch) / nose right (yaw), matching the ArduPilot SITL plane"
+  },
+
+  "motors": [
+    {"name": "left front (tractor)",  "channel": 1, "y_m": -0.35, "z_m": 0.0, "thrust_max_n": 7.0, "efficiency": 1.00, "current_max_a": 15.0},
+    {"name": "left rear (pusher)",    "channel": 2, "y_m": -0.35, "z_m": 0.0, "thrust_max_n": 7.0, "efficiency": 0.85, "current_max_a": 15.0},
+    {"name": "right front (tractor)", "channel": 3, "y_m":  0.35, "z_m": 0.0, "thrust_max_n": 7.0, "efficiency": 1.00, "current_max_a": 15.0},
+    {"name": "right rear (pusher)",   "channel": 4, "y_m":  0.35, "z_m": 0.0, "thrust_max_n": 7.0, "efficiency": 0.85, "current_max_a": 15.0}
+  ],
+  "motor_tau_s": 0.05,
+  "prop_pitch_speed_ms": 25.0,
+
+  "battery": {"cells": 3, "capacity_mah": 3000, "internal_resistance_ohm": 0.025},
+
+  "ground": {"rolling_friction": 0.05, "yaw_damping": 4.0}
+}

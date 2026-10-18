@@ -1,0 +1,128 @@
+"""MAVLink connection to the aircraft (real or SITL)."""
+import time
+
+from pymavlink import mavutil
+
+# Named connections. Anything else is passed to pymavlink as-is (e.g. "/dev/ttyUSB0" or "udpin:0.0.0.0:14551").
+LINKS = {
+    "usb": "/dev/ttyACM0",              # FC over USB, on the ground
+    "elrs": "udpin:0.0.0.0:14550",      # ELRS MAVLink via the Pocket backpack WiFi (laptop profile)
+    "sitl": "tcp:127.0.0.1:5760",       # SITL SERIAL0 (= USB)
+    "sitl-elrs": "udpin:0.0.0.0:14550", # SITL laptop profile, SERIAL1 streamed like the backpack
+}
+GCS_SYSID = 255
+GCS_COMPID = mavutil.mavlink.MAV_COMP_ID_MISSIONPLANNER
+
+
+class LinkError(RuntimeError):
+    pass
+
+
+class Vehicle:
+    def __init__(self, link="usb", baud=115200, timeout=30):
+        device = LINKS.get(link, link)
+        self.link_name = link
+        self.mav = mavutil.mavlink_connection(device, baud=baud, source_system=GCS_SYSID,
+                                              source_component=GCS_COMPID, autoreconnect=True)
+        hb = self.mav.wait_heartbeat(timeout=timeout)
+        if hb is None:
+            raise LinkError("no heartbeat on %s within %d s" % (device, timeout))
+        self.latest = {}
+        self.statustext = []
+        self.mav.mav.request_data_stream_send(self.mav.target_system, self.mav.target_component,
+                                              mavutil.mavlink.MAV_DATA_STREAM_ALL, 4, 1)
+
+    # ---- receiving
+    def _record(self, msg):
+        kind = msg.get_type()
+        if kind == "BAD_DATA":
+            return
+        if kind == "HEARTBEAT" and msg.get_srcComponent() != mavutil.mavlink.MAV_COMP_ID_AUTOPILOT1:
+            return
+        self.latest[kind] = msg
+        if kind == "STATUSTEXT":
+            self.statustext.append(msg.text)
+
+    def pump(self, seconds):
+        """Receive for a while, keeping the latest message of every type."""
+        end = time.time() + seconds
+        while time.time() < end:
+            msg = self.mav.recv_match(blocking=True, timeout=0.2)
+            if msg is not None:
+                self._record(msg)
+
+    def wait_for(self, kind, timeout=5.0, condition=None):
+        end = time.time() + timeout
+        while time.time() < end:
+            msg = self.mav.recv_match(blocking=True, timeout=0.2)
+            if msg is None:
+                continue
+            self._record(msg)
+            if msg.get_type() == kind and (condition is None or condition(msg)):
+                return msg
+        return None
+
+    # ---- state
+    @property
+    def armed(self):
+        hb = self.latest.get("HEARTBEAT")
+        return bool(hb and hb.base_mode & mavutil.mavlink.MAV_MODE_FLAG_SAFETY_ARMED)
+
+    @property
+    def mode(self):
+        hb = self.latest.get("HEARTBEAT")
+        return mavutil.mode_string_v10(hb) if hb else None
+
+    # ---- parameters
+    def get_param(self, name, timeout=3.0):
+        self.mav.mav.param_request_read_send(self.mav.target_system, self.mav.target_component,
+                                             name.encode(), -1)
+        msg = self.wait_for("PARAM_VALUE", timeout, lambda m: m.param_id == name)
+        return None if msg is None else msg.param_value
+
+    def fetch_params(self, timeout=60.0):
+        """Download the full parameter list. Returns {name: value}."""
+        self.mav.mav.param_request_list_send(self.mav.target_system, self.mav.target_component)
+        params, count, end = {}, None, time.time() + timeout
+        last_rx = time.time()
+        while time.time() < end:
+            msg = self.mav.recv_match(type="PARAM_VALUE", blocking=True, timeout=0.5)
+            if msg is None:
+                if count is not None and time.time() - last_rx > 2.0:
+                    self._request_missing(params, count)
+                    last_rx = time.time()
+                continue
+            last_rx = time.time()
+            params[msg.param_id] = msg.param_value
+            count = msg.param_count
+            if len(params) >= count:
+                return params
+        raise LinkError("parameter download incomplete: %d of %s" % (len(params), count))
+
+    def _request_missing(self, params, count):
+        # param_index is unknown for names we never got; ask for the whole list again, cheap on SITL/USB
+        self.mav.mav.param_request_list_send(self.mav.target_system, self.mav.target_component)
+
+    def set_param(self, name, value, timeout=3.0):
+        """Write one parameter and confirm the echo. Returns True when the vehicle reports the new value."""
+        self.mav.mav.param_set_send(self.mav.target_system, self.mav.target_component, name.encode(),
+                                    float(value), mavutil.mavlink.MAV_PARAM_TYPE_REAL32)
+        msg = self.wait_for("PARAM_VALUE", timeout, lambda m: m.param_id == name)
+        return msg is not None and abs(msg.param_value - float(value)) <= max(1e-3, 1e-4 * abs(float(value)))
+
+    # ---- commands
+    def command(self, cmd, *params, timeout=3.0):
+        p = list(params) + [0] * (7 - len(params))
+        self.mav.mav.command_long_send(self.mav.target_system, self.mav.target_component, cmd, 0, *p)
+        ack = self.wait_for("COMMAND_ACK", timeout, lambda m: m.command == cmd)
+        return None if ack is None else ack.result
+
+    def set_mode(self, name):
+        mapping = self.mav.mode_mapping()
+        if name not in mapping:
+            raise ValueError("unknown mode %r" % name)
+        self.mav.set_mode(mapping[name])
+        return self.wait_for("HEARTBEAT", 5, lambda m: mavutil.mode_string_v10(m) == name) is not None
+
+    def close(self):
+        self.mav.close()

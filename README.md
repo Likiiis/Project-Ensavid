@@ -4,6 +4,23 @@ Baseline konfiguracji ArduPilot (ArduPlane) dla samolotu RC na kontrolerze **Mat
 
 Pełna lista połączeń sprzętowych (przewód po przewodzie): [`docs/wiring.md`](docs/wiring.md).
 
+| Część | Gdzie | Opis |
+|---|---|---|
+| Konfiguracja | `params/` | baseline + profile sterowania (pilot / laptop) |
+| Symulacja | `sim/`, `ensavid/sim/` | ArduPlane SITL + model fizyki tego płatowca: [`docs/simulation.md`](docs/simulation.md) |
+| Oprogramowanie naziemne | `ensavid/gcs/` | `ensavid preflight / params / status`, propozycje stacji naziemnej: [`docs/ground-software.md`](docs/ground-software.md) |
+| Własny firmware | `firmware/` | ArduPlane 4.7.1 + łatki, build na płytkę i SITL: [`docs/firmware.md`](docs/firmware.md) |
+
+## Szybki start (Linux)
+
+```
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e '.[dev]' 'empy==3.3.4' pexpect future dronecan intelhex
+firmware/build.sh all            # SITL + firmware na MatekF405-Wing (.cache/firmware-out/)
+pytest && pytest -m sitl         # testy jednostkowe + loty w symulacji
+sim/run_sitl.sh pilot            # symulacja do ręcznej zabawy
+```
+
 ## Set-up
 
 1. Wgraj firmware (patrz `docs/bring-up.md`, krok 1).
@@ -20,7 +37,8 @@ python3 tools/check_params.py
 ## Założenia baseline'u (WSTEPNE)
 
 - Sterowanie: ogon obracany dwoma serwami (pitch → `Elevator`, yaw → `Rudder`), Roll przez ster kierunku (`RUDDER_ONLY`) wspierany różnicą ciągu lewy/prawy. Drążek roll musi iść na CH4 w nadajniku.
-- Napęd: 4 silniki A2212 1400KV, regulatory Jupiter 35A na DShot300 (wyjścia 1–4). Po dwa z każdej strony, jeden ciągnący i jeden pchający, wszystkie dają ciąg do przodu. Protokół DShot to założenie, bo nie znam firmware regulatorów.
+- Napęd: 4 silniki A2212 1400KV, regulatory Jupiter 35A z AM32 na DShot300 (wyjścia 1–4), zasilane z padów FC. Po dwa z każdej strony, jeden ciągnący i jeden pchający, wszystkie dają ciąg do przodu.
+- Serwa ogona na 5 V (domyślne `Vx`).
 - Aparatura RadioMaster Pocket (ELRS) + odbiornik RP1 V2 na UART1. Dwa tryby: z pilota (CRSF) i z laptopa (MAVLink przez ELRS i WiFi Pocket).
 - GPS Matek M10Q-5883 na UART3 i I2C; pitot Matek ASPD-4525 na I2C.
 - CH5: przełącznik uzbrajania (ELRS przesyła CH5 jako 2-pozycyjny). CH6: przełącznik trybów 3-pozycyjny MANUAL / FBWA / RTL.

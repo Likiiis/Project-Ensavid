@@ -1,6 +1,5 @@
 # downloaded parameter metadata / firmware
 .cache/
-firmware/
 *.apj
 *.hex
 *.elf
@@ -15,3 +14,8 @@ firmware/
 # python
 __pycache__/
 *.pyc
+
+# python virtualenv
+.venv/
+*.egg-info/
+.pytest_cache/

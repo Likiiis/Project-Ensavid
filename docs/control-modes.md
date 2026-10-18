@@ -19,7 +19,7 @@ Okablowanie jest **takie samo** w obu trybach. Różnią się tylko:
 | Telemetria w Pocket | czujniki CRSF w EdgeTX | MAVLink zamieniany na czujniki CRSF w EdgeTX; Yaapu od ELRS v4 |
 | Laptop | tylko USB do FC, na ziemi | WiFi z Backpacka Pocket, UDP 14550, na ziemi i w locie |
 | Co robi laptop | konfiguracja, logi | to samo + podgląd na żywo, zmiana trybów, misje AUTO, GUIDED („leć tutaj”), parametry |
-| Failsafe | utrata RC | utrata RC + utrata laptopa (`FS_GCS_ENABL=1` → RTL) |
+| Failsafe | utrata RC → RTL | utrata łącza ELRS → RTL (przez `FS_GCS_ENABL=1`); utrata samego laptopa nic nie robi |
 
 ## Co znaczy „sterowanie z laptopa”
 
@@ -70,18 +70,29 @@ Jeśli tryb łącza i profil się nie zgadzają, FC nie dostaje drążków i nie
 - Przepustowość przy 333Hz Full: ok. 1,5 kB/s w dół i 0,7 kB/s w górę (wg ELRS). Pełną listę parametrów wygodniej
   pobierać przez USB.
 
-## Failsafe: testy na ziemi (bez śmigieł)
+## Failsafe: jak działa (sprawdzone w kodzie i w SITL)
 
-Profil **pilot**:
-- [ ] wyłącz Pocket → failsafe RC (`FS_SHORT_ACTN`, po `FS_LONG_TIMEOUT` → `FS_LONG_ACTN` = RTL).
+Profil **pilot**: utrata łącza CRSF → zwykły failsafe RC (`FS_SHORT_ACTN`, po `FS_LONG_TIMEOUT` → RTL).
 
-Profil **laptop**:
-- [ ] wyłącz Pocket → łącze znika, drążki wygasają po `RC_OVERRIDE_TIME`, oczekiwany failsafe RC. Ta ścieżka jest rzadziej
-      używana niż CRSF, więc **koniecznie** sprawdź, że failsafe faktycznie się włącza.
-- [ ] rozłącz laptop od WiFi Pocket (Pocket włączony) → po `FS_LONG_TIMEOUT` (5 s) failsafe stacji naziemnej → RTL.
-      Sprawdź, że ruchem CH6 odzyskujesz sterowanie.
-- [ ] Failsafe stacji naziemnej zaczyna działać dopiero po pierwszym heartbeacie z laptopa. Bez podłączonego laptopa
-      jest nieaktywny.
+Profil **laptop** działa inaczej, niż się wydaje:
+- **Failsafe RC nigdy się nie włącza.** FC nie widział prawdziwego odbiornika, więc go nie uzbraja.
+- **`FS_GCS_ENABL=1` to jedyne zabezpieczenie i reaguje na utratę całego łącza ELRS**, nie laptopa. ArduPilot traktuje każde
+  `RC_CHANNELS_OVERRIDE` od sysid 255 jako „stacja naziemna widziana” (`GCS_Common.cpp`), a takie wiadomości wysyła odbiornik ELRS.
+- **Utrata samego laptopa** (np. wyjście poza zasięg WiFi Pocket): nic się nie dzieje, pilot dalej steruje drążkami. Misja AUTO
+  leci dalej, GUIDED krąży wokół ostatniego punktu.
+- **Utrata łącza ELRS**, przebieg z SITL:
+  1. do 3 s (`RC_OVERRIDE_TIME`): samolot leci na ostatnich wartościach drążków,
+  2. po 3 s drążki wygasają, CH6 czyta się jak pozycja dolna → **MANUAL na zerowym gazie** (szybowanie),
+  3. po 5 s (`FS_LONG_TIMEOUT`) *GCS Failsafe* → **RTL** i tak zostaje.
+- **Sprawdzona i odrzucona poprawka:** `RC_OVERRIDE_TIME=-1` (nie wygaszaj drążków) jest gorsze. Failsafe czyści override'y, CH6 zmienia
+  pozycję i samolot przechodzi z RTL na MANUAL, gdzie zostaje.
+- **Możliwe skrócenie okna MANUAL** (decyzja pilota, nie wprowadzone): `FS_LONG_TIMEOUT` ok. 3,5 s w profilu laptopa skraca je
+  do ok. 0,5 s, ale RTL włącza się wtedy szybciej przy każdej dłuższej przerwie łącza.
+
+Testy na ziemi (bez śmigieł), oba profile:
+- [ ] pilot: wyłącz Pocket → failsafe RC, po 5 s RTL.
+- [ ] laptop: wyłącz Pocket → po ok. 3 s MANUAL, po 5 s RTL (*GCS Failsafe On: switched to RTL*).
+- [ ] laptop: rozłącz sam laptop → brak reakcji FC, drążki działają.
 - ArduPilot ostrzega, że failsafe stacji naziemnej może uruchomić silnik na ziemi. Chroni przed tym `ARMING_REQUIRE=1`
   (rozbrojony samolot nie kręci silnikami), więc nie zostawiaj go uzbrojonego.
 

@@ -4,6 +4,9 @@
 SERIAL1_PROTOCOL,2
 SERIAL1_BAUD,460
 RSSI_TYPE,5
-# Losing the laptop heartbeat for FS_LONG_TIMEOUT triggers FS_LONG_ACTN (RTL).
-# Tracking starts only after the first heartbeat from the GCS.
+# The only link-loss protection in this profile: the RC failsafe never arms because the FC never sees a
+# real receiver. ArduPilot counts every RC_CHANNELS_OVERRIDE from sysid 255 (the ELRS receiver) as
+# "GCS seen", so this fires when the whole ELRS link is lost, not when only the laptop drops.
+# Sequence verified in SITL: sticks expire after RC_OVERRIDE_TIME (3 s), CH6 then reads as the low
+# position (MANUAL, idle), and after FS_LONG_TIMEOUT (5 s) the GCS failsafe switches to RTL and stays.
 FS_GCS_ENABL,1

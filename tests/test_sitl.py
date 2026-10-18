@@ -1,0 +1,151 @@
+"""End-to-end tests: ArduPlane 4.7.1 SITL + the Ensavid physics backend + the ground tool.
+
+Slow (about 2 minutes each). Run with:  pytest -m sitl
+Needs the SITL binary (firmware/build.sh sitl).
+"""
+import json
+import math
+import os
+import signal
+import socket
+import subprocess
+import threading
+import time
+
+import pytest
+from pymavlink import mavutil
+
+from ensavid import ROOT
+from ensavid.gcs import preflight as PF
+from ensavid.gcs.cli import collect_snapshot
+from ensavid.gcs.link import Vehicle
+
+BIN = os.path.join(ROOT, ".cache", "ardupilot", "build", "sitl", "bin", "arduplane")
+pytestmark = [pytest.mark.sitl,
+              pytest.mark.skipif(not os.path.exists(BIN), reason="SITL binary missing: firmware/build.sh sitl")]
+
+
+@pytest.fixture
+def sitl(request):
+    profile = request.param
+    log = open(os.path.join(ROOT, ".cache", "sitl-test-%s.log" % profile), "w")
+    proc = subprocess.Popen([os.path.join(ROOT, "sim", "run_sitl.sh"), profile], stdout=log,
+                            stderr=subprocess.STDOUT, start_new_session=True)
+    time.sleep(2)
+    yield profile
+    os.killpg(proc.pid, signal.SIGKILL)   # SITL ignores SIGTERM
+    proc.wait()
+    log.close()
+
+
+def rc_backend(**channels):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.sendto(json.dumps(channels).encode(), ("127.0.0.1", 9003))
+
+
+def wait_until(v, predicate, timeout):
+    end = time.time() + timeout
+    while time.time() < end:
+        v.pump(0.5)
+        if predicate():
+            return True
+    return False
+
+
+def roll_deg(v):
+    att = v.latest.get("ATTITUDE")
+    return math.degrees(att.roll) if att else 0.0
+
+
+def rel_alt(v):
+    pos = v.latest.get("GLOBAL_POSITION_INT")
+    return pos.relative_alt / 1000.0 if pos else 0.0
+
+
+def ekf_ready(v):
+    ekf = v.latest.get("EKF_STATUS_REPORT")
+    sys_status = v.latest.get("SYS_STATUS")
+    prearm = sys_status is not None and sys_status.onboard_control_sensors_health & PF.PREARM_BIT
+    return ekf is not None and (ekf.flags & PF.EKF_REQUIRED) == PF.EKF_REQUIRED and bool(prearm)
+
+
+@pytest.mark.parametrize("sitl", ["pilot"], indirect=True)
+def test_pilot_profile_preflight_and_flight(sitl):
+    v = Vehicle("sitl", timeout=60)
+    assert wait_until(v, lambda: ekf_ready(v), 90), "EKF/pre-arm never became ready"
+    msgs, texts = collect_snapshot(v, 3)
+    checks = PF.run_checks(msgs, texts, v.fetch_params(), "sitl", sim=True)
+    assert PF.worst(checks) != PF.FAIL, checks
+
+    rc_backend(rc_5=2000)                                   # arm switch (RC5_OPTION=153)
+    assert wait_until(v, lambda: v.armed, 10), v.statustext[-5:]
+    assert v.set_mode("TAKEOFF")
+    assert wait_until(v, lambda: rel_alt(v) > 30, 40), "did not climb"
+
+    rc_backend(rc_6=1500, rc_3=1700)                        # CH6 mid = FBWA
+    assert wait_until(v, lambda: v.mode == "FBWA", 5)
+    v.pump(5)
+    rc_backend(rc_4=1850)                                   # roll stick is on CH4 (RUDDER_ONLY)
+    assert wait_until(v, lambda: roll_deg(v) > 15, 10), "no right bank from the roll stick"
+    rc_backend(rc_4=1500, rc_6=2000)                        # CH6 high = RTL
+    assert wait_until(v, lambda: v.mode == "RTL", 5)
+    v.close()
+
+
+@pytest.mark.parametrize("sitl", ["laptop"], indirect=True)
+def test_laptop_profile_streams_and_link_loss(sitl):
+    v = Vehicle("sitl-elrs", timeout=60)
+    rc = [1500, 1500, 1000, 1500, 1000, 1000, 1500, 1500]
+    sending = {"on": True, "stop": False}
+
+    def elrs_receiver():
+        # what the ELRS receiver sends in MAVLink mode: overrides from sysid 255, telemetry radio component
+        while not sending["stop"]:
+            if sending["on"]:
+                v.mav.mav.srcComponent = mavutil.mavlink.MAV_COMP_ID_TELEMETRY_RADIO
+                v.mav.mav.rc_channels_override_send(v.mav.target_system, 1, *rc, *([0] * 10))
+                v.mav.mav.srcComponent = mavutil.mavlink.MAV_COMP_ID_MISSIONPLANNER
+            time.sleep(0.05)
+
+    t = threading.Thread(target=elrs_receiver, daemon=True)
+    t.start()
+    try:
+        assert wait_until(v, lambda: ekf_ready(v), 90), "EKF/pre-arm never became ready"
+        v.pump(5)
+        for kind in ("ATTITUDE", "GLOBAL_POSITION_INT", "SYS_STATUS", "RC_CHANNELS"):
+            assert kind in v.latest, "MAV2_* stream missing: %s" % kind
+
+        rc[4] = 2000
+        assert wait_until(v, lambda: v.armed, 10), v.statustext[-5:]
+        assert v.set_mode("TAKEOFF")
+        assert wait_until(v, lambda: rel_alt(v) > 30, 40), "did not climb"
+
+        sending["on"] = False                               # whole ELRS link lost
+        assert wait_until(v, lambda: v.mode == "RTL", 10), "no RTL after link loss: %s" % v.statustext[-5:]
+        assert any("GCS Failsafe" in s for s in v.statustext)
+    finally:
+        sending["stop"] = True
+        v.close()
+
+
+@pytest.mark.parametrize("sitl", ["pilot"], indirect=True)
+def test_roll_dt_gain_patch_splits_throttle(sitl):
+    """firmware/patches/0001: with RUDD_DT_GAIN=0 only ROLL_DT_GAIN can split left/right throttle."""
+    v = Vehicle("sitl", timeout=60)
+    assert v.get_param("ROLL_DT_GAIN") is not None, "SITL built without the project patches"
+    assert v.set_param("RUDD_DT_GAIN", 0) and v.set_param("ROLL_DT_GAIN", 60)
+    assert wait_until(v, lambda: ekf_ready(v), 90)
+    rc_backend(rc_5=2000)
+    assert wait_until(v, lambda: v.armed, 10), v.statustext[-5:]
+    assert v.set_mode("TAKEOFF")
+    assert wait_until(v, lambda: rel_alt(v) > 30, 40)
+    rc_backend(rc_6=1500, rc_3=1700)
+    assert wait_until(v, lambda: v.mode == "FBWA", 5)
+    v.pump(4)
+    rc_backend(rc_4=1850)                                   # roll right
+
+    def split():
+        s = v.latest.get("SERVO_OUTPUT_RAW")
+        return 0 if s is None else (s.servo1_raw + s.servo2_raw) - (s.servo3_raw + s.servo4_raw)
+    assert wait_until(v, lambda: split() > 40, 5), "left motors not faster than right on a right roll demand"
+    v.close()

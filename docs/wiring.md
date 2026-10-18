@@ -13,11 +13,11 @@ Oznaczenia padów FC: `VBAT`, `GND`, `5V`, `Vx` (BEC serw), `DA1/CL1`, `DA2/CL2`
 |---|---|---|---|---|
 | Z1 | Akumulator 3S, **+** | FC `VBAT` (wejście PDB, 9–30 V) | przekrój i złącze dobierz do prądu szczytowego, patrz sekcja 7 | Matek |
 | Z2 | Akumulator 3S, **−** | FC `GND` | | Matek |
-| Z3 | FC pady zasilania ESC (**+**/**−**) | ESC #1 i ESC #2 (przewody zasilające) | płytka ma tylko **2 pady ESC**, a masz 4 regulatory: patrz sekcja 7 | Matek |
-| Z4 | te same pady ESC albo osobny rozdzielacz | ESC #3 i ESC #4 (przewody zasilające) | patrz sekcja 7: prąd przez czujnik płytki | założenie |
+| Z3 | FC pad zasilania ESC nr 1 (**+**/**−**) | ESC #1 i ESC #2 (lewa para), dwa przewody na jeden pad | cały prąd silników płynie przez czujnik płytki: patrz sekcja 7 | Matek, decyzja |
+| Z4 | FC pad zasilania ESC nr 2 (**+**/**−**) | ESC #3 i ESC #4 (prawa para), dwa przewody na jeden pad | j.w. | Matek, decyzja |
 | Z5 | FC `5V` (BEC 5 V, 2 A ciągłe) | GPS M10Q-5883 `5V`, pitot ASPD-4525 `5V`, odbiornik RP1 V2 `5V` | pady `5V` dostają zasilanie tylko z akumulatora, nie z USB | ArduPilot, Matek |
-| Z6 | FC `Vx` (BEC serw, 5 A ciągłe) | zasilanie obu serw JX PDI-6221MG (przewód czerwony) | napięcie `Vx`: 5 V domyślnie, 6 V lub 7,2 V zworką. Ustaw według karty JX | Matek |
-| Z7 | ESC #1–#4, ewentualny przewód BEC (czerwony) w kablu sygnałowym | **nie podłączać** | do FC idą tylko sygnał i masa, żeby nie łączyć równolegle dwóch źródeł 5 V | dobra praktyka |
+| Z6 | FC `Vx` (BEC serw, 5 A ciągłe) | zasilanie obu serw JX PDI-6221MG (przewód czerwony) | serwa na **5 V**, czyli domyślne ustawienie `Vx`: zworek 6 V / 7,2 V nie ruszać | Matek, decyzja |
+| Z7 | ESC #1–#4, kabel sygnałowy | tylko sygnał + masa do FC | Jupiter 35A nie ma BEC (wg sklepu), więc nie ma czerwonego przewodu 5 V do odłączania; jeśli jest, nie podłączaj go | sklep, dobra praktyka |
 
 ## 2. Sygnały
 
@@ -70,7 +70,7 @@ silniki (DShot) i serwa (PWM) się nie wykluczają. Masa serw: z szyny serw, wsp
 | M4 | ESC #4 | A2212 #4 | prawa strona, pchający (tył) | |
 
 Przyporządkowanie przód/tył do wyjść jest przykładowe, ale każdy silnik musi dawać **ciąg do przodu**. Kierunek obrotu zmienia się
-zamianą dowolnych dwóch faz albo w konfiguracji ESC. Pchający silnik potrzebuje śmigła o odpowiednim kierunku (pusher).
+zamianą dowolnych dwóch faz albo bez lutowania: bit danego wyjścia w `SERVO_BLH_RVMASK` (komenda DShot do AM32, np. 2 = wyjście 2). Pchający silnik potrzebuje śmigła o odpowiednim kierunku (pusher).
 
 ## 4. Połączenia mechaniczne
 
@@ -87,17 +87,18 @@ zamianą dowolnych dwóch faz albo w konfiguracji ESC. Pchający silnik potrzebu
 ## 6. Ostatnia kontrola przed pierwszym zasileniem
 
 - [ ] Polaryzacja akumulatora i padów ESC sprawdzona omomierzem/multimetrem, zwarcia `VBAT`–`GND` brak.
-- [ ] Zworka `Vx` ustawiona zgodnie z napięciem serw JX; do czasu sprawdzenia serwa niepodłączone.
+- [ ] Zworka `Vx` w pozycji domyślnej (5 V), zmierz napięcie na szynie serw przed podłączeniem serw.
 - [ ] Silniki **bez śmigieł**.
 - [ ] Wszystkie masy wspólne, żaden czerwony przewód BEC z ESC nie trafia do FC.
 - [ ] GPS/kompas strzałką do przodu (w ArduPilocie rotacja kompasu „None”, przy strzałce FC też do przodu).
 
 ## 7. Uwagi i ryzyka
 
-- **Prąd przez płytkę.** Czujnik prądu na FC ma wg Matek **60 A ciągłe, 104 A szczyt**, a pady ESC są tylko dwa. Cztery silniki A2212 z regulatorami po 35 A
-  mogą w sumie przekroczyć 60 A (zużycie zależy od śmigieł, zmierz wattomierzem). Jeśli wszystkie cztery ESC zasilasz przez pady płytki, całość płynie przez sensor.
-  Jeśli zasilasz je osobnym rozdzielaczem, czujnik prądu na FC mierzy tylko część (albo nic), więc odczyt prądu i mAh nie będzie zgodny z rzeczywistością.
+- **Prąd przez płytkę.** Wszystkie 4 ESC są zasilane z padów płytki, więc cały prąd silników płynie przez jej czujnik, który ma wg Matek
+  **60 A ciągłe, 104 A szczyt**. Cztery silniki A2212 z regulatorami po 35 A mogą w sumie przekroczyć 60 A (zależy od śmigieł).
+  Zmierz pobór wattomierzem przy pełnym gazie wszystkich silników i dobierz śmigła tak, żeby suma była poniżej 60 A,
+  a `THR_MAX` ewentualnie ogranicz. Plus: odczyt prądu i mAh z FC obejmuje cały napęd.
 - **Kompas blisko mocy.** Producent zaleca ≥10 cm od przewodów zasilających, ESC, silników i żelaza. Przy czterech silnikach i dużych prądach montuj moduł GPS daleko od okablowania mocy.
-- **BEC serw.** `Vx` daje do 5 A ciągłych. Prąd chwilowy dwóch JX-ów 20 kg pod obciążeniem sprawdź w karcie producenta.
+- **BEC serw.** `Vx` daje do 5 A ciągłych przy 5 V. Prąd chwilowy dwóch JX-ów 20 kg pod obciążeniem sprawdź w karcie producenta.
 - **I²C.** Dwa urządzenia na jednej magistrali: jeśli pitot się nie wykrywa, ustaw `ARSPD_BUS=0`. Przewody I²C trzymaj krótkie i z dala od przewodów mocy.
 - **Zasilanie z USB.** Pady `5V` nie dostają zasilania z USB, więc GPS, pitot i odbiornik działają dopiero po podłączeniu akumulatora (z ArduPilota).

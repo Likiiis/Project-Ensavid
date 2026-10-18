@@ -1,0 +1,219 @@
+"""6-DOF flight model of the Ensavid airframe.
+
+No ailerons: an all-moving tail rotated on two axes (pitch, yaw) and four motors, a push-pull
+pair on each side. Left/right thrust difference makes yaw; roll only appears through the
+sideslip-to-roll coupling (cl_beta, i.e. dihedral), which is exactly what the autopilot relies
+on with RUDDER_ONLY.
+"""
+import json
+import math
+
+from . import vec
+
+GRAVITY = 9.80665
+RHO = 1.225
+MAX_SUBSTEP = 0.0025
+
+
+class Airframe:
+    def __init__(self, cfg):
+        self.mass = cfg["mass_kg"]
+        i = cfg["inertia_kgm2"]
+        self.inertia = (i["ixx"], i["iyy"], i["izz"])
+        w = cfg["wing"]
+        self.area, self.span, self.chord = w["area_m2"], w["span_m"], w["chord_m"]
+        self.k_induced = 1.0 / (math.pi * w["oswald"] * self.span ** 2 / self.area)
+        self.aero = cfg["aero"]
+        self.tail = cfg["tail"]
+        self.motors = cfg["motors"]
+        self.motor_tau = cfg["motor_tau_s"]
+        self.prop_pitch_speed = cfg["prop_pitch_speed_ms"]
+        self.battery = cfg["battery"]
+        self.ground = cfg["ground"]
+
+    @classmethod
+    def load(cls, path):
+        with open(path) as f:
+            return cls(json.load(f))
+
+
+def _servo_norm(pwm):
+    if not pwm:
+        return 0.0
+    return max(-1.0, min(1.0, (pwm - 1500) / 500.0))
+
+
+def _throttle_norm(pwm):
+    if not pwm:
+        return 0.0
+    return max(0.0, min(1.0, (pwm - 1000) / 1000.0))
+
+
+def _lag(value, target, tau, dt):
+    if tau <= 0:
+        return target
+    return value + (target - value) * min(1.0, dt / tau)
+
+
+class Aircraft:
+    """Rigid body state plus actuator and battery state. Earth frame is NED, origin at home."""
+
+    def __init__(self, airframe, yaw=0.0):
+        self.af = airframe
+        self.reset(yaw)
+
+    def reset(self, yaw=0.0):
+        self.time = 0.0
+        self.pos = (0.0, 0.0, 0.0)
+        self.vel = (0.0, 0.0, 0.0)
+        self.q = vec.q_from_euler(0.0, 0.0, yaw)
+        self.omega = (0.0, 0.0, 0.0)
+        self.motor_cmd = [0.0] * len(self.af.motors)
+        self.elevator = 0.0
+        self.rudder = 0.0
+        self.wind = (0.0, 0.0, 0.0)
+        self.soc = 1.0
+        self.current = 0.0
+        self.voltage = self._ocv()
+        self.accel_body = (0.0, 0.0, -GRAVITY)
+        self.airspeed = 0.0
+        self.on_ground = True
+
+    # ---- battery
+    def _ocv(self):
+        cell = 3.5 + 0.7 * max(0.0, min(1.0, self.soc))
+        return self.af.battery["cells"] * cell
+
+    # ---- forces and moments in body frame
+    def _aero(self, v_air_b):
+        a, af = self.af.aero, self.af
+        u, v, w = v_air_b
+        speed = vec.norm(v_air_b)
+        if speed < 0.5:
+            return (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), speed
+        alpha = math.atan2(w, u)
+        beta = math.asin(max(-1.0, min(1.0, v / speed)))
+        p, q, r = self.omega
+        ph, qh, rh = p * af.span / (2 * speed), q * af.chord / (2 * speed), r * af.span / (2 * speed)
+
+        cl_lin = a["cl0"] + a["cl_alpha"] * alpha
+        m, a0 = a["stall_sharpness"], a["alpha_stall_rad"]
+        e1, e2 = math.exp(-m * (alpha - a0)), math.exp(m * (alpha + a0))
+        sigma = (1 + e1 + e2) / ((1 + e1) * (1 + e2))
+        cl_plate = 2 * math.copysign(1.0, alpha) * math.sin(alpha) ** 2 * math.cos(alpha)
+        cl = (1 - sigma) * cl_lin + sigma * cl_plate
+        cd = a["cd0"] + af.k_induced * cl_lin ** 2 + sigma * 1.2 * math.sin(alpha) ** 2
+        cy = a["cy_beta"] * beta + a["cy_dr"] * self.rudder
+        c_roll = a["cl_beta"] * beta + a["cl_p"] * ph + a["cl_r"] * rh + a["cl_dr"] * self.rudder
+        c_pitch = a["cm0"] + a["cm_alpha"] * alpha + a["cm_q"] * qh + a["cm_de"] * self.elevator
+        c_yaw = a["cn_beta"] * beta + a["cn_p"] * ph + a["cn_r"] * rh + a["cn_dr"] * self.rudder
+
+        qs = 0.5 * RHO * speed * speed * af.area
+        force = (qs * (-cd * math.cos(alpha) + cl * math.sin(alpha)),
+                 qs * cy,
+                 qs * (-cd * math.sin(alpha) - cl * math.cos(alpha)))
+        moment = (qs * af.span * c_roll, qs * af.chord * c_pitch, qs * af.span * c_yaw)
+        return force, moment, speed
+
+    def _thrust(self, v_air_b):
+        fx = my = mz = 0.0
+        current = 0.0
+        speed_factor = max(0.0, 1.0 - max(0.0, v_air_b[0]) / self.af.prop_pitch_speed)
+        for m, u in zip(self.af.motors, self.motor_cmd):
+            t = m["thrust_max_n"] * m.get("efficiency", 1.0) * u * u * speed_factor
+            fx += t
+            my += m.get("z_m", 0.0) * t
+            mz += -m["y_m"] * t
+            current += m["current_max_a"] * u ** 3
+        return (fx, 0.0, 0.0), (0.0, my, mz), current
+
+    # ---- integration
+    def step(self, dt, pwm):
+        """Advance the model by dt seconds with the given servo outputs (list of PWM, channel 1 first)."""
+        tail = self.af.tail
+        targets = [_throttle_norm(pwm[m["channel"] - 1]) for m in self.af.motors]
+        elev_target = _servo_norm(pwm[tail["pitch_channel"] - 1]) * tail["pitch_max_rad"]
+        rud_target = _servo_norm(pwm[tail["yaw_channel"] - 1]) * tail["yaw_max_rad"]
+
+        n = max(1, int(math.ceil(dt / MAX_SUBSTEP)))
+        h = dt / n
+        vel_start = self.vel
+        for _ in range(n):
+            self.motor_cmd = [_lag(c, t, self.af.motor_tau, h) for c, t in zip(self.motor_cmd, targets)]
+            self.elevator = _lag(self.elevator, elev_target, tail["servo_tau_s"], h)
+            self.rudder = _lag(self.rudder, rud_target, tail["servo_tau_s"], h)
+            self._substep(h)
+        self.time += dt
+
+        accel_e = vec.scale(vec.sub(self.vel, vel_start), 1.0 / dt)
+        self.accel_body = vec.earth_to_body(self.q, vec.sub(accel_e, (0.0, 0.0, GRAVITY)))
+
+    def _substep(self, h):
+        af = self.af
+        v_air_b = vec.earth_to_body(self.q, vec.sub(self.vel, self.wind))
+        f_aero, m_aero, self.airspeed = self._aero(v_air_b)
+        f_thr, m_thr, self.current = self._thrust(v_air_b)
+        force_b = vec.add(f_aero, f_thr)
+        moment_b = vec.add(m_aero, m_thr)
+
+        accel_e = vec.add(vec.scale(vec.body_to_earth(self.q, force_b), 1.0 / af.mass), (0.0, 0.0, GRAVITY))
+
+        # ground contact: wheels on a flat runway at down = 0
+        on_ground = self.pos[2] >= 0.0 and accel_e[2] >= 0.0
+        if on_ground:
+            accel_e = (accel_e[0], accel_e[1], 0.0)
+            normal = af.mass * (vec.body_to_earth(self.q, force_b)[2] / af.mass + GRAVITY)
+            hv = (self.vel[0], self.vel[1])
+            hs = math.hypot(*hv)
+            if hs > 0.01:
+                fr = af.ground["rolling_friction"] * normal / af.mass
+                accel_e = (accel_e[0] - fr * hv[0] / hs, accel_e[1] - fr * hv[1] / hs, 0.0)
+        self.vel = vec.add(self.vel, vec.scale(accel_e, h))
+        self.pos = vec.add(self.pos, vec.scale(self.vel, h))
+
+        # rotational dynamics with gyroscopic coupling (diagonal inertia)
+        ixx, iyy, izz = af.inertia
+        p, q, r = self.omega
+        l, m, n = moment_b
+        self.omega = (p + h * (l - (izz - iyy) * q * r) / ixx,
+                      q + h * (m - (ixx - izz) * p * r) / iyy,
+                      r + h * (n - (iyy - ixx) * p * q) / izz)
+        self.q = vec.q_normalize(vec.add4(self.q, vec.q_mul(self.q, (0.0, *self.omega)), 0.5 * h))
+
+        if self.pos[2] >= 0.0:
+            self._ground_constraint(h)
+        else:
+            self.on_ground = False
+
+        # battery
+        self.soc = max(0.0, self.soc - self.current * h / 3600.0 / (af.battery["capacity_mah"] / 1000.0))
+        self.voltage = self._ocv() - self.current * af.battery["internal_resistance_ohm"]
+
+    def _ground_constraint(self, h):
+        """Keep the airframe on its wheels: no sinking, wings level, no sideways slip, nose not below level."""
+        self.on_ground = True
+        self.pos = (self.pos[0], self.pos[1], 0.0)
+        self.vel = (self.vel[0], self.vel[1], min(0.0, self.vel[2]))
+        roll, pitch, yaw = vec.q_to_euler(self.q)
+        p, q, r = self.omega
+        if pitch < 0.0:
+            pitch, q = 0.0, max(0.0, q)
+        r *= max(0.0, 1.0 - self.af.ground["yaw_damping"] * h)
+        self.q = vec.q_from_euler(0.0, pitch, yaw)
+        self.omega = (0.0, q, r)
+        # wheels roll along the heading: drop the sideways component of the ground speed
+        c, s = math.cos(yaw), math.sin(yaw)
+        along = self.vel[0] * c + self.vel[1] * s
+        self.vel = (along * c, along * s, self.vel[2])
+
+    # ---- sensor frame for the SITL JSON interface
+    def json_state(self):
+        return {
+            "timestamp": self.time,
+            "imu": {"gyro": list(self.omega), "accel_body": list(self.accel_body)},
+            "position": list(self.pos),
+            "velocity": list(self.vel),
+            "quaternion": list(self.q),
+            "airspeed": self.airspeed,
+            "battery": {"voltage": self.voltage, "current": self.current},
+        }

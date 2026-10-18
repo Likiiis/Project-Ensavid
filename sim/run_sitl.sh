@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Start ArduPlane SITL with the Ensavid physics backend.
+#
+#   sim/run_sitl.sh [pilot|laptop] [extra arduplane args...]
+#
+# pilot  : RC comes from the backend (like the CRSF receiver). GCS: tcp:127.0.0.1:5760 (= USB to the FC).
+# laptop : no receiver RC, SERIAL1 streams MAVLink to UDP 14550 like the Pocket backpack does.
+#          GCS: udpin:0.0.0.0:14550 (same as the real Pocket), RC via RC_CHANNELS_OVERRIDE.
+#
+# The SITL binary comes from firmware/build.sh, so the sim runs the same patched code as the board.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PROFILE="${1:-pilot}"
+shift || true
+BIN="$ROOT/.cache/ardupilot/build/sitl/bin/arduplane"
+HOME_LOC="${SITL_HOME:--35.363261,149.165230,584,0}"   # ArduPilot test field (CMAC); heading 0 = runway north
+
+case "$PROFILE" in
+    pilot)  BACKEND_ARGS=(); SERIAL1=(--serial1 tcp:2) ;;
+    laptop) BACKEND_ARGS=(--no-rc); SERIAL1=(--serial1 udpclient:127.0.0.1:14550) ;;
+    *) echo "unknown profile: $PROFILE (pilot|laptop)" >&2; exit 2 ;;
+esac
+
+[ -x "$BIN" ] || "$ROOT/firmware/build.sh" sitl
+if (exec 3<>/dev/tcp/127.0.0.1/5760) 2>/dev/null; then
+    echo "TCP port 5760 is busy: another SITL is still running (it ignores SIGTERM, use kill -9)" >&2
+    exit 1
+fi
+[ -f "$ROOT/.venv/bin/activate" ] && . "$ROOT/.venv/bin/activate"
+
+RUN_DIR="$ROOT/.cache/sitl-run/$PROFILE"
+mkdir -p "$RUN_DIR"
+cd "$RUN_DIR"
+
+heading="${HOME_LOC##*,}"
+python3 -m ensavid.sim.backend --heading "$heading" "${BACKEND_ARGS[@]}" &
+BACKEND_PID=$!
+trap 'kill $BACKEND_PID 2>/dev/null || true' EXIT
+
+DEFAULTS="$ROOT/params/baseline.param,$ROOT/params/profiles/$PROFILE-$( [ "$PROFILE" = pilot ] && echo crsf || echo mavlink ).param,$ROOT/sim/sitl.param"
+"$BIN" --model JSON:127.0.0.1 --home "$HOME_LOC" --defaults "$DEFAULTS" --wipe -I0 \
+    --serial0 tcp:0 "${SERIAL1[@]}" "$@"

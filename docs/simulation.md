@@ -1,0 +1,74 @@
+# Symulacja (SITL)
+
+ArduPlane 4.7.1 uruchomiony na komputerze, z **tym samym kodem co na płytce** (łącznie z łatkami z `firmware/patches/`),
+oraz z własnym modelem fizyki tego płatowca w Pythonie (`ensavid/sim/`). SITL i model rozmawiają przez interfejs JSON
+ArduPilota (UDP 9002): ArduPilot wysyła PWM wyjść, model odsyła stan samolotu.
+
+Model odwzorowuje to, co jest nietypowe w tym samolocie: brak lotek, ogon obracany w dwóch osiach (wyjścia 5 i 6), cztery silniki
+w parach push-pull (wyjścia 1–4, `ThrottleLeft`/`ThrottleRight`) i przechył powstający wyłącznie ze sprzężenia ślizg → przechył
+(wznios). Do tego ziemia (start z kół), bateria 3S ze spadkiem napięcia pod obciążeniem i pitot.
+
+## Instalacja (Linux, raz)
+
+```
+python3 -m venv .venv && . .venv/bin/activate
+pip install -e '.[dev]' 'empy==3.3.4' pexpect future dronecan intelhex
+firmware/build.sh sitl          # pobiera ArduPilot 4.7.1 do .cache/, nakłada łatki, buduje SITL (kilka minut)
+```
+
+## Uruchomienie
+
+```
+sim/run_sitl.sh pilot     # sterowanie z pilota: RC z modelu (jak odbiornik CRSF), GCS: TCP 127.0.0.1:5760 (= USB do FC)
+sim/run_sitl.sh laptop    # sterowanie z laptopa: brak odbiornika RC, SERIAL1 wysyła MAVLink na UDP 14550 jak Backpack Pocket
+```
+
+- Profil pilot: drążki ustawia się, wysyłając JSON na port sterujący modelu, np.
+  `echo '{"rc_5": 2000}' | nc -u -w0 127.0.0.1 9003` (CH5 = uzbrojenie), `{"rc_6": 1500}` (FBWA), `{"rc_4": 1800}` (roll w prawo).
+- Profil laptop: QGroundControl / Mission Planner łączą się po UDP 14550 dokładnie tak jak z prawdziwym Pocket.
+- Wiatr: `{"wind": [3, 0, 0]}` (m/s, N/E/D) na ten sam port.
+- SITL nie reaguje na SIGTERM; zatrzymanie: Ctrl+C w terminalu lub `kill -9`. Skrypt odmawia startu, gdy port 5760 jest zajęty.
+
+Parametry: `params/baseline.param` + profil + `sim/sitl.param` (tylko różnice wymagane przez SITL: piny baterii, sterownik pitota).
+**`sim/sitl.param` nigdy nie wgrywaj na prawdziwy FC.**
+
+## Model płatowca: `sim/airframe.json`
+
+Wszystkie liczby to **szacunki** (pole `_estimates`), dobrane dla samolotu ok. 2 kg i 1,6 m rozpiętości. Po zbudowaniu płatowca podmień je
+na zmierzone. Najważniejsze, w kolejności wpływu na wynik:
+
+| Parametr | Znaczenie | Jak zdobyć |
+|---|---|---|
+| `aero.cl_beta` | przechył od ślizgu (wznios); **jedyne źródło przechyłu** w tym samolocie | geometria skrzydła (kąt wzniosu), XFLR5/AVL |
+| `aero.cn_dr`, `tail.yaw_max_rad` | skuteczność ogona w osi yaw | wymiary ogona, wychylenie |
+| `motors[].y_m`, `thrust_max_n`, `current_max_a` | ramię i ciąg silników → moment od różnicy ciągu | pomiar na wadze ciągu z wattomierzem |
+| `mass_kg`, `inertia_kgm2` | masa i bezwładność | waga; bezwładność z CAD lub wahadła |
+| `wing`, `aero.cl*`, `cd0`, `cm*` | aerodynamika skrzydła i stateczność podłużna | XFLR5/AVL, środek ciężkości |
+
+## Testy
+
+```
+pytest              # szybkie testy jednostkowe (parametry, preflight, fizyka), < 1 s
+pytest -m sitl      # pełne loty w SITL, ok. 3 min
+```
+
+`pytest -m sitl` sprawdza:
+1. **Profil pilot:** preflight bez błędów, uzbrojenie przełącznikiem CH5, start w TAKEOFF, FBWA z CH6, drążek roll (CH4) daje przechył w prawo,
+   RTL z CH6.
+2. **Profil laptop:** strumienie `MAV2_*` po UDP 14550, uzbrojenie przez `RC_CHANNELS_OVERRIDE`, start, po utracie łącza ELRS → RTL.
+3. **Łatka `ROLL_DT_GAIN`:** przy `RUDD_DT_GAIN=0` drążek roll sam rozdziela gaz lewy/prawy.
+
+## Co symulacja już wykazała
+
+- Przechył przez ogon i różnicę ciągu działa w modelu: FBWA trzyma zadany przechył do `ROLL_LIMIT_DEG` (30°), RTL wraca nad start.
+- W profilu laptop **utrata samego laptopa nie wywołuje failsafe'u**, a utrata łącza ELRS daje ok. 2 s MANUAL na zerowym gazie, potem RTL.
+  Szczegóły i odrzucona próba poprawki: `docs/control-modes.md`.
+- Przy pełnym gazie 4 silników model pobiera ok. 60 A. Napięcie 3S siada wtedy o ok. 1,5 V. Przy częściowo rozładowanym pakiecie próg
+  `BATT_LOW_VOLT=10,5 V` liczony z surowego napięcia (`BATT_FS_VOLTSRC=0`) może dać fałszywy failsafe baterii przy dłuższym pełnym gazie.
+  Do rozważenia po pomiarach: `BATT_FS_VOLTSRC=1` (napięcie z kompensacją spadku).
+
+## Ograniczenia modelu
+
+Prosta aerodynamika (współczynniki liniowe + przeciągnięcie), bez momentu reakcyjnego śmigieł, bez efektu przypowierzchniowego,
+płaski pas startowy, stała gęstość powietrza. Wyniki są jakościowe: służą do sprawdzenia konfiguracji, trybów i failsafe'ów
+oraz do wychwycenia błędów, nie zastępują testów na ziemi ani ostrożnego pierwszego lotu.

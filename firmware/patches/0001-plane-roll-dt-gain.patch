@@ -1,0 +1,58 @@
+Plane: add ROLL_DT_GAIN, roll controller output to differential thrust
+
+Twin-engine differential thrust (ThrottleLeft/ThrottleRight) only follows
+the rudder output (RUDD_DT_GAIN). For an aircraft without ailerons this adds
+a separate gain from the roll controller output, so thrust can help turn
+independently of the tail. Default 0: no behaviour change.
+
+Parameter index 41 in ParametersG2 is free in Plane-4.7.1; re-check it when
+moving to a newer ArduPilot release.
+
+diff --git a/ArduPlane/Parameters.cpp b/ArduPlane/Parameters.cpp
+index 4532e91..447ce2d 100644
+--- a/ArduPlane/Parameters.cpp
++++ b/ArduPlane/Parameters.cpp
+@@ -1279,6 +1279,15 @@ const AP_Param::GroupInfo ParametersG2::var_info[] = {
+     // @User: Advanced
+     AP_GROUPINFO("GUIDED_TIMEOUT", 40, ParametersG2, guided_timeout, 3.0f),
+ 
++    // @Param: ROLL_DT_GAIN
++    // @DisplayName: Roll to differential thrust gain
++    // @Description: Adds the roll controller output to the left/right throttle split of twin-engine aircraft (ThrottleLeft/ThrottleRight outputs), on top of RUDD_DT_GAIN. Meant for aircraft without ailerons that turn through yaw. 0 disables.
++    // @Range: 0 100
++    // @Units: %
++    // @Increment: 1
++    // @User: Advanced
++    AP_GROUPINFO("ROLL_DT_GAIN", 41, ParametersG2, roll_dt_gain, 0),
++
+     AP_GROUPEND
+ };
+ 
+diff --git a/ArduPlane/Parameters.h b/ArduPlane/Parameters.h
+index 06066e8..7b5d4e4 100644
+--- a/ArduPlane/Parameters.h
++++ b/ArduPlane/Parameters.h
+@@ -513,6 +513,9 @@ public:
+     // dual motor tailsitter rudder to differential thrust scaling: 0-100%
+     AP_Int8 rudd_dt_gain;
+ 
++    // roll controller output to differential thrust scaling: 0-100%
++    AP_Int8 roll_dt_gain;
++
+     // mask of channels to do manual pass-thru for
+     AP_Int32 manual_rc_mask;
+ 
+diff --git a/ArduPlane/servos.cpp b/ArduPlane/servos.cpp
+index 0bf9567..d5f8dd3 100644
+--- a/ArduPlane/servos.cpp
++++ b/ArduPlane/servos.cpp
+@@ -768,6 +768,9 @@ void Plane::servos_twin_engine_mix(void)
+     float throttle = SRV_Channels::get_output_scaled(SRV_Channel::k_throttle);
+     float rud_gain = float(plane.g2.rudd_dt_gain) * 0.01f;
+     rudder_dt = rud_gain * SRV_Channels::get_output_scaled(SRV_Channel::k_rudder) / SERVO_MAX;
++    // roll demand also splits the throttle, for aircraft that have no ailerons
++    const float roll_gain = float(plane.g2.roll_dt_gain) * 0.01f;
++    rudder_dt += roll_gain * SRV_Channels::get_output_scaled(SRV_Channel::k_aileron) / SERVO_MAX;
+ 
+ #if AP_ADVANCEDFAILSAFE_ENABLED
+     if (afs.should_crash_vehicle()) {

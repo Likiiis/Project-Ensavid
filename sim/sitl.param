@@ -1,0 +1,10 @@
+# SITL-only overrides, loaded after params/baseline.param and the profile.
+# NEVER load this file on the real flight controller.
+#
+# SITL simulates the battery ADC on pins 13/12 with a 10.1 V/V divider and 17 A/V current scale.
+BATT_VOLT_PIN,13
+BATT_CURR_PIN,12
+BATT_VOLT_MULT,10.1
+BATT_AMP_PERVLT,17
+# SITL airspeed driver (fed by the "airspeed" field of the physics backend) instead of the I2C MS4525.
+ARSPD_TYPE,100

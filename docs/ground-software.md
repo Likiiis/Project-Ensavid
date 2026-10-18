@@ -34,6 +34,7 @@ python3 -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]'
 | `ensavid --link elrs mode AUTO` | zmiana trybu (FBWA, AUTO, RTL, LOITER, GUIDED, …) |
 | `ensavid --link elrs goto LAT LON ALT` | „leć tutaj” w GUIDED (wysokość względem startu) |
 | `ensavid --link elrs arm` / `disarm` | uzbrojenie (pyta o potwierdzenie) / rozbrojenie (odmawia w ruchu bez `--force`) |
+| `ensavid log 00000012.BIN` | analiza logu po locie (bez połączenia z samolotem), kod wyjścia 1 przy poważnym problemie |
 
 Łącza (`--link`): `usb` (`/dev/ttyACM0`), `elrs` (UDP 14550 z Backpacka Pocket, profil laptop), `sitl`, `sitl-elrs`
 albo dowolny adres pymavlink (np. `/dev/ttyACM1`, `udpin:0.0.0.0:14552`). Dla SITL dodaj `--sim`, żeby oczekiwane były też
@@ -64,3 +65,22 @@ Pady `5V` FC nie są zasilane z USB: do `preflight` przez USB podłącz akumulat
 4. Misja z laptopa (profil laptop, pilot z Pocket w gotowości na CH6):
    `ensavid --link elrs mission upload trasa.waypoints`, uzbrojenie przełącznikiem CH5, `ensavid --link elrs mode AUTO`.
    Przykładowa misja dla symulacji: `sim/missions/box.waypoints` (start, trzy punkty, RTL). Sprawdzona w `pytest -m sitl -k mission`.
+
+## Po locie: `ensavid log`
+
+Log zapisuje się na karcie SD FC (`APM/LOGS/*.BIN`, tylko gdy samolot był uzbrojony). Wyjmij kartę albo pobierz log
+w QGroundControl i uruchom `ensavid log plik.BIN`. Raport liczy tylko odcinki, w których samolot faktycznie leciał
+(prędkość > 7 m/s i ponad 3 m nad miejscem startu), żeby rozbieg nie psuł wyników.
+
+| Sekcja | Co mówi | Kiedy ostrzega |
+|---|---|---|
+| roll tracking | jak przechył nadąża za zadanym w trybach stabilizowanych: **czy sterowanie samym ogonem wystarcza** | błąd RMS ≥ 5° (WARN), ≥ 10° (BAD) |
+| actuators | jak często serwa ogona dobijają do krańców (brak zapasu sterowania), rozdział gazu lewy/prawy, pełny gaz | serwo > 10 % czasu na krańcu |
+| battery | min. napięcie (surowe i spoczynkowe), max prąd, zużyte mAh, opór pakietu oszacowany przez ArduPilota | prąd > 60 A (limit ciągły czujnika FC), > 104 A (szczyt), napięcie spoczynkowe < `BATT_CRT_VOLT` |
+| vibration | wibracje IMU, przesterowania akcelerometru | > 30 m/s² (WARN), > 60 m/s² lub przesterowania (BAD) |
+| gps | min. satelitów, max HDOP, utrata fixu | utrata fixu 3D w locie |
+| airspeed | zakres prędkości w locie | spadek poniżej `AIRSPEED_MIN` |
+| events | zmiany trybów, failsafe'y (`ERR`), ważne komunikaty | każdy failsafe |
+
+Przykład z symulacji (model z szacunkowymi danymi): `roll tracking rms error 8.2 deg` → WARN. Przechył przez ogon działa, ale nadąża
+z opóźnieniem i oscyluje przy starcie. Na prawdziwym płatowcu to pierwsza rzecz do sprawdzenia po locie.

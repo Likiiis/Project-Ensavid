@@ -8,6 +8,7 @@
     ensavid --link elrs mission upload sim/missions/box.waypoints
     ensavid --link elrs mode AUTO
     ensavid --link elrs goto -35.3600 149.1650 80
+    ensavid log 00000012.BIN                     # post-flight analysis, no connection needed
 
 Links: usb (/dev/ttyACM0), elrs (UDP 14550 from the Pocket backpack), sitl, sitl-elrs, or any
 pymavlink connection string.
@@ -20,6 +21,7 @@ from pymavlink import mavutil
 
 from .. import ROOT
 from . import params as P
+from . import flightlog as FL
 from . import mission as M
 from . import preflight as PF
 from .link import LinkError, Vehicle
@@ -166,6 +168,16 @@ def cmd_goto(v, args):
     return 0 if result == 0 else 1
 
 
+def cmd_log(args):
+    data, params = FL.read(args.file)
+    if not data:
+        print("no log messages in %s" % args.file)
+        return 1
+    report = FL.analyse(data, params)
+    print(FL.format_report(report))
+    return 1 if any(level == FL.BAD for level, _ in report["findings"]) else 0
+
+
 def build_parser():
     ap = argparse.ArgumentParser(prog="ensavid", description=__doc__.split("\n")[0])
     ap.add_argument("--link", default="usb", help="usb, elrs, sitl, sitl-elrs or a pymavlink string")
@@ -215,11 +227,17 @@ def build_parser():
     g.add_argument("alt", type=float)
     g.add_argument("--radius", type=float, default=0.0, help="loiter radius in m (0 = WP_LOITER_RAD)")
     g.set_defaults(func=cmd_goto)
+
+    lg = sub.add_parser("log", help="analyse a DataFlash log (.BIN from the SD card), no connection needed")
+    lg.add_argument("file")
+    lg.set_defaults(func=cmd_log, offline=True)
     return ap
 
 
 def main(argv=None):
     args = build_parser().parse_args(argv)
+    if getattr(args, "offline", False):
+        return args.func(args)
     try:
         v = Vehicle(args.link, baud=args.baud)
     except LinkError as e:

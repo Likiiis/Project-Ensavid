@@ -91,6 +91,15 @@ def test_pilot_profile_preflight_and_flight(sitl):
     assert wait_until(v, lambda: v.mode == "RTL", 5)
     v.close()
 
+    # the log of this flight must be readable by the post-flight analysis
+    from ensavid.gcs import flightlog as FL
+    logs = os.path.join(ROOT, ".cache", "sitl-run", "pilot", "logs")
+    newest = max((os.path.join(logs, f) for f in os.listdir(logs) if f.endswith(".BIN")), key=os.path.getmtime)
+    report = FL.analyse(*FL.read(newest))
+    assert report["sections"]["roll tracking"]["samples"] > 100
+    assert report["sections"]["battery"]["max current A"] > 10
+    assert any("mode RTL" in e for e in report["sections"]["events"].values())
+
 
 @pytest.mark.parametrize("sitl", ["laptop"], indirect=True)
 def test_laptop_profile_streams_and_link_loss(sitl):

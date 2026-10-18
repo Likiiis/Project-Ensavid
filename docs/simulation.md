@@ -44,7 +44,34 @@ sim/run_sitl.sh laptop    # sterowanie z laptopa: brak odbiornika RC, SERIAL1 wy
   `echo '{"rc_5": 2000}' | nc -u -w0 127.0.0.1 9003` (CH5 = uzbrojenie), `{"rc_6": 1500}` (FBWA), `{"rc_4": 1800}` (roll w prawo).
 - Profil laptop: QGroundControl / Mission Planner łączą się po UDP 14550 dokładnie tak jak z prawdziwym Pocket.
 - Wiatr: `{"wind": [3, 0, 0]}` (m/s, N/E/D) na ten sam port.
-- SITL nie reaguje na SIGTERM; zatrzymanie: Ctrl+C w terminalu lub `kill -9`. Skrypt odmawia startu, gdy port 5760 jest zajęty.
+- SITL nie reaguje na SIGTERM; zatrzymanie: Ctrl+C w terminalu lub `kill -9`. Skrypt odmawia startu, gdy port 5760 jest zajęty,
+  i podaje PID starego SITL.
+
+## Latanie aparaturą (Pocket jako joystick USB)
+
+Pocket podłączony kablem USB działa jak joystick, a `ensavid.sim.joystick` przekazuje jego kanały do symulacji. Lata się wtedy
+tymi samymi drążkami, przełącznikami i mikserem modelu co w powietrzu (CH2 pitch, CH3 gaz, CH4 roll, CH5 uzbrojenie, CH6 tryby).
+
+1. Pocket: podłącz USB i wybierz **USB Joystick (HID)**. W ustawieniach modelu (*USB Joystick*) zostaw tryb **Classic**:
+   wyjścia kanałów CH1–CH8 są wtedy osiami joysticka 0–7.
+2. Sprawdź kanały: `python -m ensavid.sim.joystick --show` i poruszaj drążkami i przełącznikami. Inny układ osi: `--map`
+   (numer osi dla CH1..CH8, np. `--map 0,1,2,3,4,5,6,7`), odwrócenie kanału: `--reverse 2`.
+3. Lot, w dwóch terminalach:
+   ```
+   sim/run_sitl.sh pilot
+   python -m ensavid.sim.joystick                    # RC do modelu, jak odbiornik CRSF
+   ```
+   Profil laptop: `sim/run_sitl.sh laptop` i `python -m ensavid.sim.joystick --override sitl`. Mostek wysyła wtedy
+   `RC_CHANNELS_OVERRIDE` (system 255, komponent 68) tak jak odbiornik ELRS w trybie MAVLink.
+4. Podgląd w QGroundControl: w profilu pilot dodaj łącze TCP 127.0.0.1:5760, w profilu laptop QGC sam znajdzie UDP 14550.
+   Start (sprawdzony w testach): CH5 w górę (uzbrojenie), w QGC tryb TAKEOFF (samolot sam rozpędza się i wznosi),
+   potem CH6 w środek = FBWA i dalej drążkami; CH6 w górę = RTL.
+
+- Zatrzymanie mostka (Ctrl+C) albo odłączenie kabla działa jak wyłączenie nadajnika. W profilu pilot włącza się failsafe RC,
+  w profilu laptop po `RC_OVERRIDE_TIME` ten sam failsafe co przy utracie łącza ELRS. Nadajnik „włącza” z powrotem ponowne
+  uruchomienie mostka albo `{"rc_off": false}` wysłane na port 9003.
+- Gdy działa mostek, nie wysyłaj ręcznie `rc_*` na port 9003: mostek nadpisze je w ciągu 40 ms.
+- Urządzenie `/dev/input/js*`. Na Fedorze zalogowany użytkownik ma do niego dostęp; jeśli nie, dodaj się do grupy `input`.
 
 Parametry: `params/baseline.param` + profil + `sim/sitl.param` (tylko różnice wymagane przez SITL: piny baterii, sterownik pitota).
 **`sim/sitl.param` nigdy nie wgrywaj na prawdziwy FC.**
@@ -66,7 +93,7 @@ na zmierzone. Najważniejsze, w kolejności wpływu na wynik:
 
 ```
 pytest              # szybkie testy jednostkowe (parametry, preflight, fizyka), < 1 s
-pytest -m sitl      # pełne loty w SITL, ok. 6 min
+pytest -m sitl      # pełne loty w SITL, ok. 8 min
 tools/check.sh --sitl   # wszystko naraz (nie ma CI na GitHubie, uruchamiaj przed pushem)
 ```
 
@@ -76,6 +103,8 @@ tools/check.sh --sitl   # wszystko naraz (nie ma CI na GitHubie, uruchamiaj prze
 2. **Profil laptop:** strumienie `MAV2_*` po UDP 14550, uzbrojenie przez `RC_CHANNELS_OVERRIDE`, start, po utracie łącza ELRS → RTL.
 3. **Łatka `ROLL_DT_GAIN`:** przy `RUDD_DT_GAIN=0` drążek roll sam rozdziela gaz lewy/prawy.
 4. **Sterowanie z laptopa:** wgranie misji po łączu jak przez ELRS, lot AUTO przez punkty, potem „leć tutaj” w GUIDED.
+5. **Mostek joysticka (Pocket po USB):** sztuczny joystick (FIFO) → mostek → SITL w obu profilach: drążek CH4 dochodzi do FC,
+   uzbrojenie CH5, FBWA z CH6; zamknięcie mostka w profilu pilot daje failsafe RC.
 
 ## Co symulacja już wykazała
 

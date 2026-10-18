@@ -9,6 +9,7 @@ import os
 import signal
 import socket
 import subprocess
+import sys
 import threading
 import time
 
@@ -299,3 +300,71 @@ def test_groundtest_catches_reversed_pitch_stick(sitl):
     results = {r.step: r for r in GT.run(v, v.fetch_params(), ui=pilot, only={"link", "sticks"})}
     assert results["sticks"].status == GT.FAIL and "reads backwards" in results["sticks"].detail
     v.close()
+
+
+def fake_joystick(path):
+    """A FIFO standing in for the Pocket as /dev/input/js0 (EdgeTX Classic: CH1..CH8 = axes 0..7)."""
+    from ensavid.sim import joystick as J
+    os.mkfifo(path)
+    fd = os.open(path, os.O_RDWR)
+
+    def move(**channels):                                   # move(ch5=2000, ...)
+        data = b""
+        for name, pwm in channels.items():
+            data += J.EVENT.pack(0, int(round((pwm - 1500) * 32767 / 500)), J.JS_EVENT_AXIS, int(name[2:]) - 1)
+        os.write(fd, data)
+    move(ch1=1500, ch2=1500, ch3=1000, ch4=1500, ch5=1000, ch6=1000, ch7=1500, ch8=1500)
+    return fd, move
+
+
+def start_bridge(*args):
+    return subprocess.Popen([sys.executable, "-m", "ensavid.sim.joystick", *args], cwd=ROOT)
+
+
+def rc_in(v, ch):
+    msg = v.latest.get("RC_CHANNELS")
+    return getattr(msg, "chan%d_raw" % ch) if msg else 0
+
+
+@pytest.mark.parametrize("sitl", ["pilot"], indirect=True)
+def test_joystick_bridge_pilot_profile(sitl, tmp_path):
+    """Pocket as USB joystick -> bridge -> backend RC: sticks, arm switch, modes; closing the bridge = transmitter off."""
+    path = str(tmp_path / "js0")
+    fd, move = fake_joystick(path)
+    bridge = start_bridge("--device", path)
+    try:
+        v = Vehicle("sitl", timeout=60)
+        assert wait_until(v, lambda: ekf_ready(v), 90), "EKF/pre-arm never became ready"
+        move(ch4=1750)
+        assert wait_until(v, lambda: abs(rc_in(v, 4) - 1750) < 10, 5), "CH4 reads %d" % rc_in(v, 4)
+        move(ch4=1500, ch5=2000)
+        assert wait_until(v, lambda: v.armed, 10), v.statustext[-5:]
+        move(ch6=1500)
+        assert wait_until(v, lambda: v.mode == "FBWA", 5)
+        bridge.send_signal(signal.SIGINT)
+        assert bridge.wait(5) == 0
+        assert v.wait_for("STATUSTEXT", 8, lambda m: "failsafe" in m.text.lower()) is not None, v.statustext[-5:]
+        v.close()
+    finally:
+        if bridge.poll() is None:
+            bridge.kill()
+        os.close(fd)
+
+
+@pytest.mark.parametrize("sitl", ["laptop"], indirect=True)
+def test_joystick_bridge_laptop_profile(sitl, tmp_path):
+    """Laptop profile: the bridge sends RC_CHANNELS_OVERRIDE like the ELRS receiver; the GCS listens on UDP 14550."""
+    path = str(tmp_path / "js0")
+    fd, move = fake_joystick(path)
+    bridge = start_bridge("--device", path, "--override", "sitl")
+    try:
+        v = Vehicle("sitl-elrs", timeout=60)
+        assert wait_until(v, lambda: ekf_ready(v), 90), "EKF/pre-arm never became ready"
+        move(ch5=2000)
+        assert wait_until(v, lambda: v.armed, 10), v.statustext[-5:]
+        move(ch6=1500)
+        assert wait_until(v, lambda: v.mode == "FBWA", 5)
+        v.close()
+    finally:
+        bridge.kill()
+        os.close(fd)

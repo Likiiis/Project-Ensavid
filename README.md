@@ -20,6 +20,7 @@ sim/get_sitl.sh                  # gotowy SITL bez kompilacji (albo: firmware/bu
 tools/doctor.sh                  # gdy coś nie działa: co brakuje i jak naprawić
 tools/check.sh --sitl            # wszystkie sprawdzenia: parametry, testy, loty w symulacji (przed każdym pushem)
 sim/run_sitl.sh pilot            # symulacja do ręcznej zabawy
+python -m ensavid.sim.joystick   # (drugi terminal) latanie w symulacji Pocketem podłączonym przez USB jako joystick
 ```
 
 ## Set-up

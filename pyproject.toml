@@ -15,6 +15,7 @@ dev = ["pytest"]
 [project.scripts]
 ensavid = "ensavid.gcs.cli:main"
 ensavid-sim = "ensavid.sim.backend:main"
+ensavid-stick = "ensavid.sim.joystick:main"
 
 [tool.setuptools.packages.find]
 include = ["ensavid*"]

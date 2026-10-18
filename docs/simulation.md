@@ -22,7 +22,8 @@ sim/get_sitl.sh                 # pobiera binarium przez git (repo prywatne), sp
 pip install 'empy==3.3.4' pexpect future dronecan intelhex
 firmware/build.sh sitl          # pobiera ArduPilot 4.7.1 do .cache/, nakłada łatki, buduje SITL (kilka minut)
 ```
-Na GCC 16.2+ (np. Fedora 44) czysty ArduPilot 4.7.1 staje na
+Sprawdzone (build + `pytest -m sitl`): Ubuntu 24.04 (GCC 13, Python 3.13) i Fedora 44 (GCC 16.2, Python 3.14).
+Na GCC 16.2+ czysty ArduPilot 4.7.1 staje na
 `AC_PID.cpp: ... may be used uninitialized`; naprawia to łatka `firmware/patches/0002-waf-gcc16-warnings.patch` (`docs/firmware.md`).
 
 Gdy coś nie działa: `tools/doctor.sh` sprawdza Pythona, venv, binarium SITL, wolne porty i wymagania kompilacji

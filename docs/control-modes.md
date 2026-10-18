@@ -80,18 +80,21 @@ Profil **laptop** działa inaczej, niż się wydaje:
   `RC_CHANNELS_OVERRIDE` od sysid 255 jako „stacja naziemna widziana” (`GCS_Common.cpp`), a takie wiadomości wysyła odbiornik ELRS.
 - **Utrata samego laptopa** (np. wyjście poza zasięg WiFi Pocket): nic się nie dzieje, pilot dalej steruje drążkami. Misja AUTO
   leci dalej, GUIDED krąży wokół ostatniego punktu.
-- **Utrata łącza ELRS**, przebieg z SITL:
-  1. do 3 s (`RC_OVERRIDE_TIME`): samolot leci na ostatnich wartościach drążków,
-  2. po 3 s drążki wygasają, CH6 czyta się jak pozycja dolna → **MANUAL na zerowym gazie** (szybowanie),
-  3. po 5 s (`FS_LONG_TIMEOUT`) *GCS Failsafe* → **RTL** i tak zostaje.
-- **Sprawdzona i odrzucona poprawka:** `RC_OVERRIDE_TIME=-1` (nie wygaszaj drążków) jest gorsze. Failsafe czyści override'y, CH6 zmienia
-  pozycję i samolot przechodzi z RTL na MANUAL, gdzie zostaje.
-- **Możliwe skrócenie okna MANUAL** (decyzja pilota, nie wprowadzone): `FS_LONG_TIMEOUT` ok. 3,5 s w profilu laptopa skraca je
-  do ok. 0,5 s, ale RTL włącza się wtedy szybciej przy każdej dłuższej przerwie łącza.
+- **Utrata łącza ELRS**, przebieg z SITL (ustawienia profilu: `RC_OVERRIDE_TIME=9`, `FS_LONG_TIMEOUT=10`):
+  1. do 9 s: samolot leci dalej na ostatnich wartościach drążków, w tym samym trybie. **Przerwy krótsze niż 9 s mijają niezauważone**
+     (sprawdzone: 5 s przerwy bez zmiany trybu i bez failsafe'u),
+  2. po 9 s drążki wygasają, CH6 czyta się jak pozycja dolna → **MANUAL na zerowym gazie** przez ok. 1 s,
+  3. po 10 s *GCS Failsafe* → **RTL** i tak zostaje.
+- **Dlaczego drążki muszą wygasać przed failsafe'em:** failsafe czyści override'y (`ArduPlane/events.cpp`). Gdyby wygasały później,
+  CH6 zmieniłby pozycję już w trakcie RTL i samolot przeszedłby na MANUAL, gdzie zostaje (sprawdzone z `RC_OVERRIDE_TIME=-1`).
+  Pilnuje tego test `tests/test_params.py` (`RC_OVERRIDE_TIME` + 0,5 s ≤ `FS_LONG_TIMEOUT`).
+- **Konsekwencja długiej tolerancji:** jeśli łącze padnie w zakręcie, samolot przez 9 s trzyma ten zakręt (FBWA trzyma przechył),
+  dopiero potem wraca.
 
 Testy na ziemi (bez śmigieł), oba profile:
 - [ ] pilot: wyłącz Pocket → failsafe RC, po 5 s RTL.
-- [ ] laptop: wyłącz Pocket → po ok. 3 s MANUAL, po 5 s RTL (*GCS Failsafe On: switched to RTL*).
+- [ ] laptop: wyłącz Pocket → przez ok. 9 s bez zmian, potem ok. 1 s MANUAL, po 10 s RTL (*GCS Failsafe On: switched to RTL*).
+- [ ] laptop: wyłącz Pocket na ok. 5 s i włącz → brak zmiany trybu i failsafe'u.
 - [ ] laptop: rozłącz sam laptop → brak reakcji FC, drążki działają.
 - ArduPilot ostrzega, że failsafe stacji naziemnej może uruchomić silnik na ziemi. Chroni przed tym `ARMING_REQUIRE=1`
   (rozbrojony samolot nie kręci silnikami), więc nie zostawiaj go uzbrojonego.

@@ -7,6 +7,11 @@ RSSI_TYPE,5
 # The only link-loss protection in this profile: the RC failsafe never arms because the FC never sees a
 # real receiver. ArduPilot counts every RC_CHANNELS_OVERRIDE from sysid 255 (the ELRS receiver) as
 # "GCS seen", so this fires when the whole ELRS link is lost, not when only the laptop drops.
-# Sequence verified in SITL: sticks expire after RC_OVERRIDE_TIME (3 s), CH6 then reads as the low
-# position (MANUAL, idle), and after FS_LONG_TIMEOUT (5 s) the GCS failsafe switches to RTL and stays.
 FS_GCS_ENABL,1
+# Link-loss timing, verified in SITL: for RC_OVERRIDE_TIME the aircraft keeps the last stick values, so
+# dropouts shorter than that pass unnoticed; then the sticks expire, CH6 reads as the low position
+# (MANUAL, idle) for about 1 s, and at FS_LONG_TIMEOUT the GCS failsafe switches to RTL and stays.
+# RC_OVERRIDE_TIME must stay below FS_LONG_TIMEOUT: the failsafe clears the overrides, and an expiry
+# after it would move CH6 and drop the aircraft out of RTL into MANUAL.
+FS_LONG_TIMEOUT,10
+RC_OVERRIDE_TIME,9

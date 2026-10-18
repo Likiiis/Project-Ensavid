@@ -38,7 +38,7 @@ THR_FAILSAFE,1
 THR_FS_VALUE,950
 FS_SHORT_ACTN,0
 FS_LONG_ACTN,1
-FS_LONG_TIMEOUT,5
+# FS_LONG_TIMEOUT is set by the profile (pilot 5 s, laptop 10 s).
 
 # --- MAVLink streams on the receiver port in the laptop profile
 # SERIAL1 is the 2nd MAVLink channel after USB, so its streams are MAV2_* (MAV1_* is USB).

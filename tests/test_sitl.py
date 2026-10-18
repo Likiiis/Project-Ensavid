@@ -129,9 +129,25 @@ def test_laptop_profile_streams_and_link_loss(sitl):
         assert v.set_mode("TAKEOFF")
         assert wait_until(v, lambda: rel_alt(v) > 30, 40), "did not climb"
 
+        rc[5] = 1500                                        # CH6 middle = FBWA
+        assert wait_until(v, lambda: v.mode == "FBWA", 5)
+
+        sending["on"] = False                               # short dropout, shorter than RC_OVERRIDE_TIME (9 s)
+        v.pump(5)
+        sending["on"] = True
+        v.pump(2)
+        assert v.mode == "FBWA", "a 5 s dropout changed the mode to %s" % v.mode
+        assert not any("Failsafe" in s for s in v.statustext), v.statustext[-5:]
+
         sending["on"] = False                               # whole ELRS link lost
+        t_lost = time.time()
+        v.pump(7)
+        assert v.mode == "FBWA", "mode changed %.0f s into the loss (expected to hold until ~9 s)" % (time.time() - t_lost)
         assert wait_until(v, lambda: v.mode == "RTL", 10), "no RTL after link loss: %s" % v.statustext[-5:]
+        assert 8 < time.time() - t_lost < 15
         assert wait_until(v, lambda: any("GCS Failsafe" in s for s in v.statustext), 5), v.statustext[-5:]
+        v.pump(5)
+        assert v.mode == "RTL", "dropped out of RTL into %s" % v.mode
     finally:
         sending["stop"] = True
         v.close()

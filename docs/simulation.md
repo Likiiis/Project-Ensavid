@@ -63,7 +63,7 @@ tools/check.sh --sitl   # wszystko naraz (nie ma CI na GitHubie, uruchamiaj prze
 ## Co symulacja już wykazała
 
 - Przechył przez ogon i różnicę ciągu działa w modelu: FBWA trzyma zadany przechył do `ROLL_LIMIT_DEG` (30°), RTL wraca nad start.
-- W profilu laptop **utrata samego laptopa nie wywołuje failsafe'u**, a utrata łącza ELRS daje ok. 2 s MANUAL na zerowym gazie, potem RTL.
+- W profilu laptop **utrata samego laptopa nie wywołuje failsafe'u**. Utrata łącza ELRS: 9 s na ostatnich drążkach, ok. 1 s MANUAL na zerowym gazie, potem RTL.
   Szczegóły i odrzucona próba poprawki: `docs/control-modes.md`.
 - **Failsafe baterii, wprowadzone do baseline: `BATT_FS_VOLTSRC=1`.** Przy pakiecie naładowanym w połowie (11,45 V spoczynkowo)
   wznoszenie na pełnym gazie (ok. 45 A, napięcie spada do ok. 10 V) z surowym napięciem (`=0`) dawało **fałszywy** alarm i RTL.

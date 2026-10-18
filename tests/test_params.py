@@ -30,3 +30,10 @@ def test_load_accepts_comments_and_both_separators(tmp_path):
     f = tmp_path / "x.param"
     f.write_text("# comment\nFOO,1\nBAR 2.5\n\n")
     assert P.load(str(f)) == {"FOO": 1.0, "BAR": 2.5}
+
+
+def test_overrides_expire_before_the_long_failsafe():
+    # the long failsafe clears RC overrides; an expiry after it would move CH6 and drop out of RTL
+    for profile in P.PROFILES:
+        p = P.expected(profile)
+        assert p["RC_OVERRIDE_TIME"] + 0.5 <= p["FS_LONG_TIMEOUT"], profile

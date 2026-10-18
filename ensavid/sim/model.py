@@ -13,6 +13,7 @@ from . import vec
 GRAVITY = 9.80665
 RHO = 1.225
 MAX_SUBSTEP = 0.0025
+HAND_TILT_RATE = math.radians(60)   # rad/s, bench tilt by hand
 
 
 class Airframe:
@@ -78,6 +79,7 @@ class Aircraft:
         self.accel_body = (0.0, 0.0, -GRAVITY)
         self.airspeed = 0.0
         self.on_ground = True
+        self.hand_tilt = None    # (roll, pitch) in rad while held on the ground, for bench tests
 
     # ---- battery
     def _ocv(self):
@@ -196,6 +198,17 @@ class Aircraft:
         self.vel = (self.vel[0], self.vel[1], min(0.0, self.vel[2]))
         roll, pitch, yaw = vec.q_to_euler(self.q)
         p, q, r = self.omega
+        if self.hand_tilt is not None:          # someone tilts the airframe by hand on the bench
+            # rotate smoothly with matching body rates, so the gyros (and the EKF) see the motion
+            step = HAND_TILT_RATE * h
+            new_roll = roll + max(-step, min(step, self.hand_tilt[0] - roll))
+            new_pitch = pitch + max(-step, min(step, self.hand_tilt[1] - pitch))
+            self.q = vec.q_from_euler(new_roll, new_pitch, yaw)
+            self.omega = ((new_roll - roll) / h, (new_pitch - pitch) / h, 0.0)
+            self.vel = (0.0, 0.0, 0.0)
+            if self.hand_tilt == (0.0, 0.0) and abs(new_roll) < 1e-3 and abs(new_pitch) < 1e-3:
+                self.hand_tilt = None           # released level: back on the wheels
+            return
         if pitch < 0.0:
             pitch, q = 0.0, max(0.0, q)
         r *= max(0.0, 1.0 - self.af.ground["yaw_damping"] * h)

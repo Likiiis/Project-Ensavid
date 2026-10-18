@@ -22,6 +22,7 @@ from pymavlink import mavutil
 from .. import ROOT
 from . import params as P
 from . import flightlog as FL
+from . import groundtest as GT
 from . import mission as M
 from . import preflight as PF
 from .link import LinkError, Vehicle
@@ -168,6 +169,16 @@ def cmd_goto(v, args):
     return 0 if result == 0 else 1
 
 
+def cmd_groundtest(v, args):
+    print("Bench test. REMOVE ALL PROPELLERS. Battery connected, transmitter on.")
+    only = set(args.only.split(",")) if args.only else None
+    results = GT.run(v, v.fetch_params(), only=only)
+    print("\n== summary")
+    for r in results:
+        print("[%-4s] %-20s %s" % (r.status, r.step, r.detail))
+    return 1 if any(r.status == GT.FAIL for r in results) else 0
+
+
 def cmd_log(args):
     data, params = FL.read(args.file)
     if not data:
@@ -227,6 +238,10 @@ def build_parser():
     g.add_argument("alt", type=float)
     g.add_argument("--radius", type=float, default=0.0, help="loiter radius in m (0 = WP_LOITER_RAD)")
     g.set_defaults(func=cmd_goto)
+
+    gt = sub.add_parser("groundtest", help="guided bench test from docs/bring-up.md (props off)")
+    gt.add_argument("--only", help="comma separated steps: " + ",".join(n for n, _ in GT.STEPS))
+    gt.set_defaults(func=cmd_groundtest)
 
     lg = sub.add_parser("log", help="analyse a DataFlash log (.BIN from the SD card), no connection needed")
     lg.add_argument("file")

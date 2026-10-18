@@ -5,7 +5,9 @@ Run next to the arduplane SITL binary started with --model JSON:127.0.0.1 (see s
 RC input: unless --no-rc is given the backend also acts as the RC receiver (like the CRSF link in
 the pilot profile). Stick values are changed by sending JSON to the control port, e.g.
     echo '{"rc_5": 2000}' | nc -u -w0 127.0.0.1 9003
-Also accepted: {"wind": [n, e, d]} in m/s and {"soc": 0.5} (battery state of charge 0..1).
+Also accepted: {"wind": [n, e, d]} in m/s, {"soc": 0.5} (battery state of charge 0..1),
+{"tilt": [roll_deg, pitch_deg]} / {"tilt": null} (airframe held tilted on the ground) and
+{"rc_off": true} (transmitter switched off).
 With --no-rc the vehicle only gets RC from MAVLink RC_CHANNELS_OVERRIDE, as with the ELRS
 MAVLink link in the laptop profile.
 """
@@ -46,6 +48,7 @@ class Backend:
         self.ctrl = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.ctrl.bind(("127.0.0.1", control_port))
         self.last_frame = None
+        self.rc_off = False
 
     def handle_control(self, data):
         try:
@@ -56,6 +59,11 @@ class Backend:
             self.ac.wind = tuple(float(x) for x in msg["wind"])
         if "soc" in msg:
             self.ac.soc = max(0.0, min(1.0, float(msg["soc"])))
+        if "tilt" in msg:        # [roll_deg, pitch_deg] held on the ground, null to release
+            t = msg["tilt"]
+            self.ac.hand_tilt = (0.0, 0.0) if t is None else (math.radians(t[0]), math.radians(t[1]))
+        if "rc_off" in msg:      # transmitter switched off: stop sending RC
+            self.rc_off = bool(msg["rc_off"])
         if self.rc is not None:
             for key, value in msg.items():
                 if key.startswith("rc_"):
@@ -72,7 +80,7 @@ class Backend:
             self.ac.step(1.0 / max(frame_rate, 1), pwm)
             self.last_frame = frame_count
         state = self.ac.json_state()
-        if self.rc is not None:
+        if self.rc is not None and not self.rc_off:
             state["rc"] = self.rc
         self.sock.sendto(("\n" + json.dumps(state) + "\n").encode(), addr)
 

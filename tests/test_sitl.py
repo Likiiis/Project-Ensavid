@@ -131,7 +131,7 @@ def test_laptop_profile_streams_and_link_loss(sitl):
 
         sending["on"] = False                               # whole ELRS link lost
         assert wait_until(v, lambda: v.mode == "RTL", 10), "no RTL after link loss: %s" % v.statustext[-5:]
-        assert any("GCS Failsafe" in s for s in v.statustext)
+        assert wait_until(v, lambda: any("GCS Failsafe" in s for s in v.statustext), 5), v.statustext[-5:]
     finally:
         sending["stop"] = True
         v.close()
@@ -230,4 +230,56 @@ def test_battery_failsafe_sag_compensated(sitl):
     rc_backend(soc=0.12)                                    # pack really empty: 10.2 V at rest
     assert wait_until(v, lambda: bool(low()), 30), "depleted pack not reported"
     assert wait_until(v, lambda: v.mode == "RTL", 5)
+    v.close()
+
+
+class ScriptedPilot:
+    """Plays the pilot for ensavid groundtest against the SITL backend."""
+    ACTIONS = {
+        "centre": dict(rc_1=1500, rc_2=1500, rc_4=1500, rc_3=1000),
+        "roll_right": dict(rc_4=1900),
+        "pitch_back": dict(rc_2=1900),          # ArduPlane: above trim = nose up
+        "throttle_up": dict(rc_3=1950),
+        "throttle_half": dict(rc_3=1500),
+        "throttle_down": dict(rc_3=1000, rc_4=1500),
+        "mode_low": dict(rc_6=1000), "mode_mid": dict(rc_6=1500), "mode_high": dict(rc_6=2000),
+        "arm_up": dict(rc_5=2000), "arm_down": dict(rc_5=1000),
+        "tilt_nose_down": dict(tilt=[0, -20]), "tilt_left_down": dict(tilt=[-20, 0]), "level": dict(tilt=None),
+        "tx_off": dict(rc_off=True), "tx_on": dict(rc_off=False, rc_3=1000),
+    }
+
+    def __init__(self):
+        self.log = []
+
+    def say(self, text):
+        self.log.append(text)
+
+    def action(self, key, text):
+        rc_backend(**self.ACTIONS[key])
+
+    def confirm(self, key, question):
+        return True
+
+
+@pytest.mark.parametrize("sitl", ["pilot"], indirect=True)
+def test_groundtest_passes_on_correct_setup(sitl):
+    from ensavid.gcs import groundtest as GT
+    v = Vehicle("sitl", timeout=60)
+    assert wait_until(v, lambda: ekf_ready(v), 90)
+    pilot = ScriptedPilot()
+    results = GT.run(v, v.fetch_params(), ui=pilot)
+    failed = [r for r in results if r.status != GT.PASS]
+    assert not failed, "\n".join(pilot.log)
+    v.close()
+
+
+@pytest.mark.parametrize("sitl", ["pilot"], indirect=True)
+def test_groundtest_catches_reversed_pitch_stick(sitl):
+    from ensavid.gcs import groundtest as GT
+    v = Vehicle("sitl", timeout=60)
+    assert wait_until(v, lambda: ekf_ready(v), 90)
+    pilot = ScriptedPilot()
+    pilot.ACTIONS = dict(ScriptedPilot.ACTIONS, pitch_back=dict(rc_2=1100))   # transmitter channel reversed
+    results = {r.step: r for r in GT.run(v, v.fetch_params(), ui=pilot, only={"link", "sticks"})}
+    assert results["sticks"].status == GT.FAIL and "reads backwards" in results["sticks"].detail
     v.close()

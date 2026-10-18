@@ -25,6 +25,8 @@ Pliki dla 4.7.1 (target `MatekF405-Wing`):
 
 ## 4. GROUND TESTS
 
+Większość punktów poniżej przeprowadzi i sprawdzi `ensavid --link usb groundtest` (śmigła zdjęte, patrz `docs/ground-software.md`).
+
 - [ ] Nadajnik: drążek roll wysyłaj na **CH4** (miks w EdgeTX/OpenTX), pitch na CH2, gaz na CH3, **CH5 przełącznik uzbrajania (2-poz.), CH6 przełącznik trybów (3-poz.)**; sprawdź w sofcie, że kanały zgadzają się z `RCMAP_*`. ELRS: ten sam bind phrase w nadajniku i RP1 V2, link działa, odbiornik widoczny na `SERIAL1`, *Link Mode* zgodny z profilem
 - [ ] Ogon: ustaw mechaniczne ograniczenia i `SERVO5/6_MIN/MAX/TRIM` **przed** podłączeniem cięgien do pełnego zakresu serw. Odwróć `SERVOn_REVERSED` gdzie trzeba
 - [ ] Silniki (BEZ ŚMIGIEŁ): DShot300 działa, wszystkie 4 reagują na gaz dopiero po uzbrojeniu, brak ruchu po rozbrojeniu. Kierunek obrotu każdego silnika (w razie potrzeby ustaw bit wyjścia w `SERVO_BLH_RVMASK`, zmień w AM32 Configurator lub zamień dwie fazy), potem dobierz śmigła tak, żeby **dprzeni i tylny silnik każdej pary dawały ciąg do przodu**

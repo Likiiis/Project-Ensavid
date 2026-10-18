@@ -34,6 +34,7 @@ python3 -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]'
 | `ensavid --link elrs mode AUTO` | zmiana trybu (FBWA, AUTO, RTL, LOITER, GUIDED, …) |
 | `ensavid --link elrs goto LAT LON ALT` | „leć tutaj” w GUIDED (wysokość względem startu) |
 | `ensavid --link elrs arm` / `disarm` | uzbrojenie (pyta o potwierdzenie) / rozbrojenie (odmawia w ruchu bez `--force`) |
+| `ensavid --link usb groundtest` | asystent testów na ziemi (śmigła zdjęte): prowadzi krok po kroku i sprawdza wynik na danych z FC |
 | `ensavid log 00000012.BIN` | analiza logu po locie (bez połączenia z samolotem), kod wyjścia 1 przy poważnym problemie |
 
 Łącza (`--link`): `usb` (`/dev/ttyACM0`), `elrs` (UDP 14550 z Backpacka Pocket, profil laptop), `sitl`, `sitl-elrs`
@@ -84,3 +85,23 @@ w QGroundControl i uruchom `ensavid log plik.BIN`. Raport liczy tylko odcinki, w
 
 Przykład z symulacji (model z szacunkowymi danymi): `roll tracking rms error 8.2 deg` → WARN. Przechył przez ogon działa, ale nadąża
 z opóźnieniem i oscyluje przy starcie. Na prawdziwym płatowcu to pierwsza rzecz do sprawdzenia po locie.
+
+## Pierwsze uruchomienie: `ensavid --link usb groundtest`
+
+**Śmigła zdjęte.** Akumulator podłączony (pady 5 V nie są zasilane z USB), nadajnik włączony. Asystent wydaje polecenie,
+czeka na Enter i mierzy reakcję FC. Pojedyncze kroki: `--only sticks,modes`.
+
+| Krok | Polecenie dla pilota | Co sprawdza automatycznie |
+|---|---|---|
+| link | – | samolot rozbrojony, profil rozpoznany |
+| rc | – | co najmniej 6 kanałów RC |
+| sticks | drążek roll w prawo, pitch do siebie, gaz góra/dół | roll trafia na **CH4** (nie CH1), kierunki zgodne z tym, jak ArduPlane czyta kanał (`RCn_REVERSED`) |
+| modes | przełącznik trybów dół / środek / góra | MANUAL / FBWA / RTL zgodnie z `FLTMODEn` |
+| surfaces | w FBWA: drążki, potem samolot nosem w dół i lewym skrzydłem w dół | serwa ogona reagują; **AHRS widzi przechylenie we właściwą stronę** (orientacja płytki); FBWA kontruje pochylenie nosa tym samym kierunkiem serwa co drążek. O fizycznym kierunku ogona decyduje pilot (pytanie tak/nie) |
+| arm | przełącznik uzbrajania góra / dół (po potwierdzeniu zdjęcia śmigieł) | uzbraja i rozbraja; przy odmowie pokazuje komunikaty `PreArm` |
+| thrust | uzbrojony, MANUAL, pół gazu, roll w prawo | lewe silniki szybciej niż prawe (różnicowy ciąg) |
+| failsafe | wyłącz / włącz nadajnik (profil pilot) | failsafe zgłoszony w ciągu 6 s, RC wraca |
+
+Uwaga dla osi yaw: przy `RUDDER_ONLY` ster kierunku w FBWA łączy koordynację zakrętu (na postoju bardzo silną) z wyrównaniem przechyłu,
+więc reakcja ogona na przechylenie samolotu na stole bywa mała lub odwrotna. Asystent ją tylko pokazuje, a orientację sprawdza przez AHRS.
+Przebieg zweryfikowany w SITL ze skryptowym „pilotem” (`pytest -m sitl -k groundtest`), łącznie z wykryciem odwróconego kanału pitch.

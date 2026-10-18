@@ -64,3 +64,19 @@ def test_servo_packet_parsing():
     data = struct.pack("<HHI16H", MAGIC_16, 400, 7, *pwm)
     assert parse_servo_packet(data) == (400, 7, pwm)
     assert parse_servo_packet(b"\x00" * 40) is None
+
+
+def test_hand_tilt_rotates_with_gyro_rates_and_releases():
+    ac = Aircraft(AF)
+    ac.hand_tilt = (math.radians(-20), 0.0)
+    peak = 0.0
+    for _ in range(50):
+        ac.step(0.02, IDLE)
+        peak = max(peak, abs(ac.omega[0]))
+    assert abs(math.degrees(vec.q_to_euler(ac.q)[0]) + 20) < 0.5
+    assert peak > 0.5                                   # the gyros saw the rotation
+    ac.hand_tilt = (0.0, 0.0)
+    run(ac, IDLE, 1)
+    assert ac.hand_tilt is None and abs(vec.q_to_euler(ac.q)[0]) < 1e-3
+    run(ac, [2000] * 4 + [1500, 1500] + [0] * 10, 6)    # can still take off afterwards
+    assert not ac.on_ground

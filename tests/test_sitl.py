@@ -172,8 +172,8 @@ def test_roll_dt_gain_patch_splits_throttle(sitl):
 
     def split():
         s = v.latest.get("SERVO_OUTPUT_RAW")
-        return 0 if s is None else (s.servo1_raw + s.servo2_raw) - (s.servo3_raw + s.servo4_raw)
-    assert wait_until(v, lambda: split() > 40, 5), "left motors not faster than right on a right roll demand"
+        return 0 if s is None else s.servo1_raw - s.servo2_raw          # left motor on 1, right on 2
+    assert wait_until(v, lambda: split() > 20, 5), "left motor not faster than right on a right roll demand"
     v.close()
 
 

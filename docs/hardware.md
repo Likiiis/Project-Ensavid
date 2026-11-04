@@ -6,8 +6,8 @@
 | Matek M10Q-5883 | GPS (u-blox M10) + kompas QMC5883L | TX/RX → R3/T3 (`SERIAL3`); SDA/SCL → port I2C; 5 V i GND z płytki |
 | Matek ASPD-4525 | pitot, czujnik MS4525 | SDA/SCL, takie same I2C co kompas, brak kolizji na adresach |
 | RadioMaster RP1 V2 ELRS 2.4 GHz | odbiornik ELRS (CRSF albo MAVLink) | TX odbiornika → R1, RX odbiornika → T1 (`SERIAL1`), 5 V i GND |
-| 4× Skystars Jupiter 35A | regulatory | sygnał → wyjścia 1–4, zasilanie z PDB  |
-| 4× A2212 1400KV | silniki |
+| 2× Skystars Jupiter 35A | regulatory | sygnał → wyjście 1 (lewy) i 2 (prawy), zasilanie z padów ESC na FC |
+| 2× A2212 1400KV | silniki | po jednym na stronę, ciągnące: wały i ciąg skierowane do przodu |
 | 2× JX PDI-6221MG | serwa ogona | wyjście 5 (oś pitch) i 6 (oś yaw) |
 
 ## Sensory na płytce FC
@@ -42,10 +42,9 @@ S10 to pin „LED”.
 
 | Wyjście | Grupa | Funkcja w baseline |
 |---|---|---|
-| 1 | 1/2 | silnik lewy, jeden z pary (`ThrottleLeft`, 73), DShot300 |
-| 2 | 1/2 | silnik lewy, drugi z pary (`ThrottleLeft`, 73), DShot300 |
-| 3 | 3/4 | silnik prawy, jeden z pary (`ThrottleRight`, 74), DShot300 |
-| 4 | 3/4 | silnik prawy, drugi z pary (`ThrottleRight`, 74), DShot300 |
+| 1 | 1/2 | silnik lewy (`ThrottleLeft`, 73), DShot300 |
+| 2 | 1/2 | silnik prawy (`ThrottleRight`, 74), DShot300 |
+| 3, 4 | 3/4 | niepodłączone, wyłączone jawnie (`SERVO3/4_FUNCTION=0`): domyślnie w ArduPlane wyjście 3 to gaz |
 | 5 | 5/6 | ogon, oś pitch (`Elevator`, 19), PWM |
 | 6 | 5/6 | ogon, oś yaw (`Rudder`, 21), PWM |
 | 7, 8, 9, 10 | – | wolne |
@@ -54,7 +53,8 @@ Silniki (DShot) i serwa (PWM) są w osobnych grupach, więc nic się nie wyklucz
 
 Regulatory Jupiter 35A: firmware AM32 (decyzja; wg opisu sklepu Rotorama fabrycznie).
 Baseline: DShot300 i `SERVO_DSHOT_ESC=1` (AM32). Płytka nie ma dwukierunkowego DShot, więc nie ma telemetrii RPM z ESC.
-Kierunek obrotu: `SERVO_BLH_RVMASK` (bez zamiany faz).
+Kierunek obrotu: `SERVO_BLH_RVMASK` (bez zamiany faz). Zalecane śmigła przeciwbieżne (lewy i prawy silnik w przeciwnych
+kierunkach), żeby momenty reakcyjne się znosiły; szczegóły w `docs/wiring.md`, sekcja 3.
 
 
 ## Sterowanie bez lotek - zalozenia z softu

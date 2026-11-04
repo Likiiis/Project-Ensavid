@@ -8,14 +8,15 @@ def synthetic(roll_error=0.0, current=30.0, yaw_servo=1500, err=None, height=50.
         "CTUN": [{"TimeUS": x, "As": 15.0} for x in t],
         "BARO": [{"TimeUS": x, "I": 0, "Alt": height} for x in t],
         "ATT": [{"TimeUS": x, "DesRoll": 20.0, "Roll": 20.0 - roll_error} for x in t],
-        "RCOU": [{"TimeUS": x, "C1": 1600, "C2": 1600, "C3": 1500, "C4": 1500, "C5": 1500, "C6": yaw_servo} for x in t],
+        "RCOU": [{"TimeUS": x, "C1": 1600, "C2": 1500, "C3": 0, "C4": 0, "C5": 1500, "C6": yaw_servo} for x in t],
         "BAT": [{"TimeUS": x, "Volt": 11.5, "VoltR": 12.0, "Curr": current, "CurrTot": 100.0, "Res": 0.02} for x in t],
         "VIBE": [{"TimeUS": x, "VibeX": 5, "VibeY": 5, "VibeZ": 8, "Clip": 0} for x in t],
         "GPS": [{"TimeUS": x, "NSats": 12, "HDop": 0.8, "Status": 3} for x in t],
         "ERR": [err] if err else [],
         "MSG": [],
     }
-    params = {"SERVO6_MIN": 1100, "SERVO6_MAX": 1900, "BATT_CRT_VOLT": 9.9, "AIRSPEED_MIN": 9}
+    params = {"SERVO6_MIN": 1100, "SERVO6_MAX": 1900, "BATT_CRT_VOLT": 9.9, "AIRSPEED_MIN": 9,
+              "SERVO1_FUNCTION": 73, "SERVO2_FUNCTION": 74}         # left motor on 1, right on 2
     return data, params
 
 

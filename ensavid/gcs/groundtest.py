@@ -43,6 +43,7 @@ class Context:
         self.mode_ch = int(params.get("FLTMODE_CH", 6))
         self.arm_ch = next((ch for ch in range(1, 17) if int(params.get("RC%d_OPTION" % ch, 0)) == 153), None)
         self.profile = P.detect_profile(params)
+        self.left_motors, self.right_motors = P.motor_outputs(params)
         self.signs = {}
 
     def rc(self, ch):
@@ -52,6 +53,12 @@ class Context:
     def servo(self, ch):
         msg = self.v.latest.get("SERVO_OUTPUT_RAW")
         return getattr(msg, "servo%d_raw" % ch) if msg else None
+
+    def thrust_split(self):
+        """Mean left motor output minus mean right motor output, in us."""
+        left = [self.servo(n) for n in self.left_motors]
+        right = [self.servo(n) for n in self.right_motors]
+        return sum(left) / len(left) - sum(right) / len(right)
 
     def do(self, key, text):
         self.ui.action(key, text)
@@ -195,7 +202,7 @@ def _wait_prearm(c, timeout=30.0):
 
 
 def _props_off(c, key):
-    return c.ui.confirm(key, "PROPELLERS REMOVED from all four motors?")
+    return c.ui.confirm(key, "PROPELLERS REMOVED from all motors?")
 
 
 def step_arm_switch(c):
@@ -222,6 +229,8 @@ def step_arm_switch(c):
 
 
 def step_diff_thrust(c):
+    if not c.left_motors or not c.right_motors:
+        return Result(FAIL, "differential thrust", "no ThrottleLeft (73) and ThrottleRight (74) outputs in SERVOn_FUNCTION")
     if c.arm_ch is None or not _props_off(c, "props_off_thrust"):
         return Result(SKIP, "differential thrust", "needs the arm switch and removed propellers")
     c.do("mode_low", "mode switch LOW (MANUAL)")
@@ -230,16 +239,16 @@ def step_diff_thrust(c):
     if not c.v.armed:
         return Result(FAIL, "differential thrust", "could not arm")
     c.do("throttle_half", "throttle stick to about HALF")
-    centre_split = (c.servo(1) + c.servo(2)) - (c.servo(3) + c.servo(4))
+    centre_split = c.thrust_split()
     c.do("roll_right", "hold the ROLL stick fully RIGHT")
-    right_split = (c.servo(1) + c.servo(2)) - (c.servo(3) + c.servo(4))
+    right_split = c.thrust_split()
     c.do("throttle_down", "centre the roll stick, throttle DOWN")
     c.do("arm_down", "flip the ARM switch DOWN")
     gained = right_split - centre_split
-    if gained < SERVO_US:
+    if gained < SERVO_US / 2:
         return Result(FAIL, "differential thrust",
-                      "roll right did not speed up the left motors (split %+d us): swap 73/74 or check RUDD_DT_GAIN" % gained)
-    return Result(PASS, "differential thrust", "roll right: left motors %+d us faster than right" % (gained // 2))
+                      "roll right did not speed up the left motor (split %+.0f us): swap 73/74 or check RUDD_DT_GAIN" % gained)
+    return Result(PASS, "differential thrust", "roll right: left motor %+.0f us faster than right" % gained)
 
 
 def step_failsafe(c):

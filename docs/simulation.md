@@ -4,8 +4,8 @@ ArduPlane 4.7.1 uruchomiony na komputerze, z **tym samym kodem co na płytce** (
 oraz z własnym modelem fizyki tego płatowca w Pythonie (`ensavid/sim/`). SITL i model rozmawiają przez interfejs JSON
 ArduPilota (UDP 9002): ArduPilot wysyła PWM wyjść, model odsyła stan samolotu.
 
-Model odwzorowuje to, co jest nietypowe w tym samolocie: brak lotek, ogon obracany w dwóch osiach (wyjścia 5 i 6), cztery silniki
-w parach push-pull (wyjścia 1–4, `ThrottleLeft`/`ThrottleRight`) i przechył powstający wyłącznie ze sprzężenia ślizg → przechył
+Model odwzorowuje to, co jest nietypowe w tym samolocie: brak lotek, ogon obracany w dwóch osiach (wyjścia 5 i 6), dwa silniki
+ciągnące, po jednym na stronę (wyjścia 1 i 2, `ThrottleLeft`/`ThrottleRight`) i przechył powstający wyłącznie ze sprzężenia ślizg → przechył
 (wznios). Do tego ziemia (start z kół), bateria 3S ze spadkiem napięcia pod obciążeniem i pitot.
 
 ## Instalacja (Linux, raz)
@@ -78,7 +78,7 @@ Parametry: `params/baseline.param` + profil + `sim/sitl.param` (tylko różnice 
 
 ## Model płatowca: `sim/airframe.json`
 
-Wszystkie liczby to **szacunki** (pole `_estimates`), dobrane dla samolotu ok. 2 kg i 1,6 m rozpiętości. Po zbudowaniu płatowca podmień je
+Wszystkie liczby to **szacunki** (pole `_estimates`), dobrane dla samolotu ok. 1,9 kg i 1,6 m rozpiętości. Po zbudowaniu płatowca podmień je
 na zmierzone. Najważniejsze, w kolejności wpływu na wynik:
 
 | Parametr | Znaczenie | Jak zdobyć |
@@ -116,6 +116,9 @@ tools/check.sh --sitl   # wszystko naraz (nie ma CI na GitHubie, uruchamiaj prze
   Co gorsze, gdy pilot wyszedł z tego RTL, później **naprawdę** pusty pakiet nie wywołał już żadnego alarmu. Z kompensacją spadku (`=1`)
   fałszywego alarmu nie ma, a prawdziwe rozładowanie daje failsafe po `BATT_LOW_TIMER` (10 s) → RTL. Test: `pytest -m sitl -k battery`.
   Warunek: kompensacja liczy opór pakietu z pomiaru prądu, więc `BATT_AMP_PERVLT` musi być skalibrowany (`docs/bring-up.md`).
+  Pomiar powyżej był na wcześniejszym układzie z 4 silnikami. Przy 2 silnikach to samo wznoszenie bierze ok. 22 A i napięcie spada
+  do ok. 10,8 V: fałszywego alarmu nie ma już przy żadnym ustawieniu, ale zapas do `BATT_LOW_VOLT` (10,5 V) to tylko 0,3 V
+  (większe śmigło, zimny albo zużyty pakiet), więc `=1` zostaje.
 
 ## Ograniczenia modelu
 

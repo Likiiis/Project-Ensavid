@@ -9,6 +9,8 @@ from collections import defaultdict
 
 from pymavlink import mavutil
 
+from . import params as P
+
 TYPES = ("ATT", "BAT", "VIBE", "MODE", "ERR", "MSG", "GPS", "CTUN", "RCOU", "ARSP", "BARO", "PARM")
 STABILIZED = {"FBWA", "FBWB", "CRUISE", "AUTO", "RTL", "LOITER", "GUIDED", "CIRCLE", "TAKEOFF",
               "AUTOTUNE", "STABILIZE", "THERMAL", "AUTOLAND"}
@@ -116,11 +118,14 @@ def analyse(data, params):
             if sat > 10:
                 findings.append((WARN if sat < 30 else BAD,
                                  "%s at its travel limit %.0f%% of the flight: not enough control authority" % (label, sat)))
-        if rfly:
-            split = [abs((r["C1"] + r["C2"]) / 2.0 - (r["C3"] + r["C4"]) / 2.0) for r in rfly]
+        left, right = P.motor_outputs(params)
+        if rfly and left and right:
+            def mean(r, outputs):
+                return sum(r["C%d" % n] for n in outputs) / float(len(outputs))
+            split = [abs(mean(r, left) - mean(r, right)) for r in rfly]
             sec["actuators"]["max left/right throttle split us"] = round(max(split))
-            thr_max = params.get("SERVO1_MAX", 1900)
-            full = _pct(sum(1 for r in rfly if min(r["C1"], r["C2"], r["C3"], r["C4"]) >= thr_max - 10), len(rfly))
+            thr_max = params.get("SERVO%d_MAX" % left[0], 1900)
+            full = _pct(sum(1 for r in rfly if min(r["C%d" % n] for n in left + right) >= thr_max - 10), len(rfly))
             sec["actuators"]["all motors at full throttle %"] = round(full, 1)
 
     # ---- battery

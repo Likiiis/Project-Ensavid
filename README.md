@@ -39,7 +39,7 @@ python3 tools/check_params.py
 ## Założenia baseline'u (WSTEPNE)
 
 - Sterowanie: ogon obracany dwoma serwami (pitch → `Elevator`, yaw → `Rudder`), Roll przez ster kierunku (`RUDDER_ONLY`) wspierany różnicą ciągu lewy/prawy. Drążek roll musi iść na CH4 w nadajniku.
-- Napęd: 4 silniki A2212 1400KV, regulatory Jupiter 35A z AM32 na DShot300 (wyjścia 1–4), zasilane z padów FC. Po dwa z każdej strony, jeden ciągnący i jeden pchający, wszystkie dają ciąg do przodu.
+- Napęd: 2 silniki A2212 1400KV, po jednym z każdej strony, ciągnące (wały skierowane do przodu). Regulatory Jupiter 35A z AM32 na DShot300 (wyjście 1 lewy, 2 prawy), zasilane z padów FC.
 - Serwa ogona na 5 V (domyślne `Vx`).
 - Aparatura RadioMaster Pocket (ELRS) + odbiornik RP1 V2 na UART1. Dwa tryby: z pilota (CRSF) i z laptopa (MAVLink przez ELRS i WiFi Pocket).
 - GPS Matek M10Q-5883 na UART3 i I2C; pitot Matek ASPD-4525 na I2C.

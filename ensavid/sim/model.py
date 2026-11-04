@@ -1,7 +1,7 @@
 """6-DOF flight model of the Ensavid airframe.
 
-No ailerons: an all-moving tail rotated on two axes (pitch, yaw) and four motors, a push-pull
-pair on each side. Left/right thrust difference makes yaw; roll only appears through the
+No ailerons: an all-moving tail rotated on two axes (pitch, yaw) and two tractor motors, one on
+each side. Left/right thrust difference makes yaw; roll only appears through the
 sideslip-to-roll coupling (cl_beta, i.e. dihedral), which is exactly what the autopilot relies
 on with RUDDER_ONLY.
 """

@@ -10,6 +10,7 @@ PROFILES = {
 BASELINE = os.path.join(ROOT, "params", "baseline.param")
 # SERIAL1_PROTOCOL identifies the active profile on the vehicle (23 = RCIN/CRSF, 2 = MAVLink2).
 PROFILE_BY_SERIAL1 = {23: "pilot", 2: "laptop"}
+THROTTLE_LEFT, THROTTLE_RIGHT = 73, 74     # SERVOn_FUNCTION of the left / right motor outputs
 
 
 def load(path):
@@ -40,6 +41,13 @@ def detect_profile(actual):
     """Profile the vehicle is configured for, from SERIAL1_PROTOCOL, or None."""
     value = actual.get("SERIAL1_PROTOCOL")
     return None if value is None else PROFILE_BY_SERIAL1.get(int(round(value)))
+
+
+def motor_outputs(params):
+    """Output numbers of the left and right motors, from SERVOn_FUNCTION: ([left...], [right...])."""
+    def outputs(function):
+        return [n for n in range(1, 17) if int(params.get("SERVO%d_FUNCTION" % n, 0)) == function]
+    return outputs(THROTTLE_LEFT), outputs(THROTTLE_RIGHT)
 
 
 def diff(expected_params, actual, rel_tol=1e-4, abs_tol=1e-3):

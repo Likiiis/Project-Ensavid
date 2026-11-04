@@ -13,11 +13,11 @@ Oznaczenia padów FC: `VBAT`, `GND`, `5V`, `Vx` (BEC serw), `DA1/CL1`, `DA2/CL2`
 |---|---|---|---|---|
 | Z1 | Akumulator 3S, **+** | FC `VBAT` (wejście PDB, 9–30 V) | przekrój i złącze dobierz do prądu szczytowego, patrz sekcja 7 | Matek |
 | Z2 | Akumulator 3S, **−** | FC `GND` | | Matek |
-| Z3 | FC pad zasilania ESC nr 1 (**+**/**−**) | ESC #1 i ESC #2 (lewa para), dwa przewody na jeden pad | cały prąd silników płynie przez czujnik płytki: patrz sekcja 7 | Matek, decyzja |
-| Z4 | FC pad zasilania ESC nr 2 (**+**/**−**) | ESC #3 i ESC #4 (prawa para), dwa przewody na jeden pad | j.w. | Matek, decyzja |
+| Z3 | FC pad zasilania ESC nr 1 (**+**/**−**) | ESC #1 (silnik lewy) | cały prąd silników płynie przez czujnik płytki: patrz sekcja 7 | Matek, decyzja |
+| Z4 | FC pad zasilania ESC nr 2 (**+**/**−**) | ESC #2 (silnik prawy) | j.w. | Matek, decyzja |
 | Z5 | FC `5V` (BEC 5 V, 2 A ciągłe) | GPS M10Q-5883 `5V`, pitot ASPD-4525 `5V`, odbiornik RP1 V2 `5V` | pady `5V` dostają zasilanie tylko z akumulatora, nie z USB | ArduPilot, Matek |
 | Z6 | FC `Vx` (BEC serw, 5 A ciągłe) | zasilanie obu serw JX PDI-6221MG (przewód czerwony) | serwa na **5 V**, czyli domyślne ustawienie `Vx`: zworek 6 V / 7,2 V nie ruszać | Matek, decyzja |
-| Z7 | ESC #1–#4, kabel sygnałowy | tylko sygnał + masa do FC | Jupiter 35A nie ma BEC (wg sklepu), więc nie ma czerwonego przewodu 5 V do odłączania; jeśli jest, nie podłączaj go | sklep, dobra praktyka |
+| Z7 | ESC #1 i #2, kabel sygnałowy | tylko sygnał + masa do FC | Jupiter 35A nie ma BEC (wg sklepu), więc nie ma czerwonego przewodu 5 V do odłączania; jeśli jest, nie podłączaj go | sklep, dobra praktyka |
 
 ## 2. Sygnały
 
@@ -45,14 +45,13 @@ Adresy na magistrali: kompas QMC5883L `0x0D`, pitot MS4525 `0x28`, barometr na p
 
 | # | Od (FC · pad) | Do | Sygnał | Parametry w baseline | Źródło |
 |---|---|---|---|---|---|
-| O1 | `M1` (wyjście 1) + `GND` | ESC #1, kabel sygnałowy | DShot300 | `SERVO1_FUNCTION=73` (ThrottleLeft) | założenie |
-| O2 | `M2` (wyjście 2) + `GND` | ESC #2 | DShot300 | `SERVO2_FUNCTION=73` (ThrottleLeft) | założenie |
-| O3 | `S3` (wyjście 3) + `GND` | ESC #3 | DShot300 | `SERVO3_FUNCTION=74` (ThrottleRight) | założenie |
-| O4 | `S4` (wyjście 4) + `GND` | ESC #4 | DShot300 | `SERVO4_FUNCTION=74` (ThrottleRight) | założenie |
+| O1 | `M1` (wyjście 1) + `GND` | ESC #1 (silnik lewy), kabel sygnałowy | DShot300 | `SERVO1_FUNCTION=73` (ThrottleLeft) | założenie |
+| O2 | `M2` (wyjście 2) + `GND` | ESC #2 (silnik prawy) | DShot300 | `SERVO2_FUNCTION=74` (ThrottleRight) | założenie |
+| – | `S3`, `S4` (wyjścia 3, 4) | nic | – | `SERVO3_FUNCTION=0`, `SERVO4_FUNCTION=0` (domyślnie wyjście 3 byłoby gazem) | decyzja |
 | O5 | `S5` (wyjście 5) | serwo JX #1, przewód sygnałowy (żółty/biały) | PWM, oś pitch | `SERVO5_FUNCTION=19` (Elevator) | założenie |
 | O6 | `S6` (wyjście 6) | serwo JX #2, przewód sygnałowy | PWM, oś yaw | `SERVO6_FUNCTION=21` (Rudder) | założenie |
 
-Dla wszystkich: `SERVO_BLH_MASK=15` (wyjścia 1–4) i `SERVO_BLH_OTYPE=5` (DShot300). Wyjścia 1–2, 3–4 i 5–6 to osobne grupy timerów:
+Dla silników: `SERVO_BLH_MASK=3` (wyjścia 1–2) i `SERVO_BLH_OTYPE=5` (DShot300). Wyjścia 1–2, 3–4 i 5–6 to osobne grupy timerów:
 silniki (DShot) i serwa (PWM) się nie wykluczają. Masa serw: z szyny serw, wspólna z `GND` FC.
 
 ### 2.3 Pomiar baterii (na płytce, bez przewodów)
@@ -64,13 +63,13 @@ silniki (DShot) i serwa (PWM) się nie wykluczają. Masa serw: z szyny serw, wsp
 
 | # | Od | Do | Rola | Uwagi |
 |---|---|---|---|---|
-| M1 | ESC #1 (3 przewody fazowe) | A2212 #1 | lewa strona, ciągnący (przód) | |
-| M2 | ESC #2 | A2212 #2 | lewa strona, pchający (tył) | |
-| M3 | ESC #3 | A2212 #3 | prawa strona, ciągnący (przód) | |
-| M4 | ESC #4 | A2212 #4 | prawa strona, pchający (tył) | |
+| M1 | ESC #1 (3 przewody fazowe) | A2212 #1 | lewa strona, ciągnący, wał do przodu | |
+| M2 | ESC #2 | A2212 #2 | prawa strona, ciągnący, wał do przodu | |
 
-Przyporządkowanie przód/tył do wyjść jest przykładowe, ale każdy silnik musi dawać **ciąg do przodu**. Kierunek obrotu zmienia się
-zamianą dowolnych dwóch faz albo bez lutowania: bit danego wyjścia w `SERVO_BLH_RVMASK` (komenda DShot do AM32, np. 2 = wyjście 2). Pchający silnik potrzebuje śmigła o odpowiednim kierunku (pusher).
+Oba silniki muszą dawać **ciąg do przodu**. Zalecane śmigła przeciwbieżne: lewy i prawy silnik kręcą się w przeciwnych kierunkach
+(śmigło CW na jednym, CCW na drugim), wtedy momenty reakcyjne i efekty strumienia zaśmigłowego na ogonie się znoszą.
+Kierunek obrotu zmienia się zamianą dowolnych dwóch faz albo bez lutowania: bit danego wyjścia w `SERVO_BLH_RVMASK`
+(komenda DShot do AM32: 1 = wyjście 1, 2 = wyjście 2). Śmigło musi pasować do kierunku obrotu (oznaczenie R/CCW na śmigle).
 
 ## 4. Połączenia mechaniczne
 
@@ -82,7 +81,7 @@ zamianą dowolnych dwóch faz albo bez lutowania: bit danego wyjścia w `SERVO_B
 ## 5. Piny wolne
 
 `R4/T4` (UART4, domyślnie GPS2), `R5/T5` (UART5), `R6/T6` (UART6, w baseline wyłączony), `R2`/`SBUS` (wejście RC SBUS/PPM, w baseline nieużywane, bo odbiornik jest na UART1),
-`S7`, `S8`, `S9` (pad), `LED` (wyjście 10), `BUZ` (buzzer), pad RSSI, `DA1/CL1` (I²C1 z barometrem na płytce), `3V3` (BEC 3,3 V, 500 mA).
+`S3`, `S4` (wyjścia 3–4, grupa timerów 3/4), `S7`, `S8`, `S9` (pad), `LED` (wyjście 10), `BUZ` (buzzer), pad RSSI, `DA1/CL1` (I²C1 z barometrem na płytce), `3V3` (BEC 3,3 V, 500 mA).
 
 ## 6. Ostatnia kontrola przed pierwszym zasileniem
 
@@ -94,11 +93,11 @@ zamianą dowolnych dwóch faz albo bez lutowania: bit danego wyjścia w `SERVO_B
 
 ## 7. Uwagi i ryzyka
 
-- **Prąd przez płytkę.** Wszystkie 4 ESC są zasilane z padów płytki, więc cały prąd silników płynie przez jej czujnik, który ma wg Matek
-  **60 A ciągłe, 104 A szczyt**. Cztery silniki A2212 z regulatorami po 35 A mogą w sumie przekroczyć 60 A (zależy od śmigieł).
-  Zmierz pobór wattomierzem przy pełnym gazie wszystkich silników i dobierz śmigła tak, żeby suma była poniżej 60 A,
-  a `THR_MAX` ewentualnie ogranicz. Plus: odczyt prądu i mAh z FC obejmuje cały napęd.
-- **Kompas blisko mocy.** Producent zaleca ≥10 cm od przewodów zasilających, ESC, silników i żelaza. Przy czterech silnikach i dużych prądach montuj moduł GPS daleko od okablowania mocy.
+- **Prąd przez płytkę.** Oba ESC są zasilane z padów płytki, więc cały prąd silników płynie przez jej czujnik, który ma wg Matek
+  **60 A ciągłe, 104 A szczyt**. Dwa A2212 1400KV na 3S biorą typowo po 10–20 A przy pełnym gazie (zależy od śmigła), czyli razem
+  wyraźnie poniżej 60 A. Zmierz pobór wattomierzem przy pełnym gazie obu silników i nie przekraczaj 35 A na regulator.
+  Plus: odczyt prądu i mAh z FC obejmuje cały napęd.
+- **Kompas blisko mocy.** Producent zaleca ≥10 cm od przewodów zasilających, ESC, silników i żelaza. Przy silnikach na skrzydłach i przewodach mocy w kadłubie montuj moduł GPS daleko od okablowania mocy.
 - **BEC serw.** `Vx` daje do 5 A ciągłych przy 5 V. Prąd chwilowy dwóch JX-ów 20 kg pod obciążeniem sprawdź w karcie producenta.
 - **I²C.** Dwa urządzenia na jednej magistrali: jeśli pitot się nie wykrywa, ustaw `ARSPD_BUS=0`. Przewody I²C trzymaj krótkie i z dala od przewodów mocy.
 - **Zasilanie z USB.** Pady `5V` nie dostają zasilania z USB, więc GPS, pitot i odbiornik działają dopiero po podłączeniu akumulatora (z ArduPilota).

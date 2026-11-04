@@ -1,8 +1,9 @@
 {
   "_comment": "Ensavid airframe for the SITL physics backend. Every number marked ESTIMATE is a placeholder until the real airframe is measured; replace them and re-run the sim. Body axes: x forward, y right, z down.",
 
-  "mass_kg": 2.0,
-  "inertia_kgm2": {"ixx": 0.15, "iyy": 0.12, "izz": 0.25},
+  "mass_kg": 1.86,
+  "_mass_kg": "2.0 kg estimate of the 4-motor layout minus 2 motors, 2 ESCs and 2 props (~140 g)",
+  "inertia_kgm2": {"ixx": 0.135, "iyy": 0.12, "izz": 0.235},
   "wing": {"area_m2": 0.40, "span_m": 1.6, "chord_m": 0.25, "oswald": 0.8},
   "_estimates": ["mass_kg", "inertia_kgm2", "wing", "aero", "motors.thrust_max_n", "motors.current_max_a", "motors.y_m", "tail"],
 
@@ -24,10 +25,8 @@
   },
 
   "motors": [
-    {"name": "left front (tractor)",  "channel": 1, "y_m": -0.35, "z_m": 0.0, "thrust_max_n": 7.0, "efficiency": 1.00, "current_max_a": 15.0},
-    {"name": "left rear (pusher)",    "channel": 2, "y_m": -0.35, "z_m": 0.0, "thrust_max_n": 7.0, "efficiency": 0.85, "current_max_a": 15.0},
-    {"name": "right front (tractor)", "channel": 3, "y_m":  0.35, "z_m": 0.0, "thrust_max_n": 7.0, "efficiency": 1.00, "current_max_a": 15.0},
-    {"name": "right rear (pusher)",   "channel": 4, "y_m":  0.35, "z_m": 0.0, "thrust_max_n": 7.0, "efficiency": 0.85, "current_max_a": 15.0}
+    {"name": "left (tractor)",  "channel": 1, "y_m": -0.35, "z_m": 0.0, "thrust_max_n": 7.0, "current_max_a": 15.0},
+    {"name": "right (tractor)", "channel": 2, "y_m":  0.35, "z_m": 0.0, "thrust_max_n": 7.0, "current_max_a": 15.0}
   ],
   "motor_tau_s": 0.05,
   "prop_pitch_speed_ms": 25.0,

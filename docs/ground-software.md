@@ -99,7 +99,7 @@ czeka na Enter i mierzy reakcję FC. Pojedyncze kroki: `--only sticks,modes`.
 | modes | przełącznik trybów dół / środek / góra | MANUAL / FBWA / RTL zgodnie z `FLTMODEn` |
 | surfaces | w FBWA: drążki, potem samolot nosem w dół i lewym skrzydłem w dół | serwa ogona reagują; **AHRS widzi przechylenie we właściwą stronę** (orientacja płytki); FBWA kontruje pochylenie nosa tym samym kierunkiem serwa co drążek. O fizycznym kierunku ogona decyduje pilot (pytanie tak/nie) |
 | arm | przełącznik uzbrajania góra / dół (po potwierdzeniu zdjęcia śmigieł) | uzbraja i rozbraja; przy odmowie pokazuje komunikaty `PreArm` |
-| thrust | uzbrojony, MANUAL, pół gazu, roll w prawo | lewe silniki szybciej niż prawe (różnicowy ciąg) |
+| thrust | uzbrojony, MANUAL, pół gazu, roll w prawo | lewy silnik szybciej niż prawy (różnicowy ciąg; wyjścia silników z `SERVOn_FUNCTION` 73/74) |
 | failsafe | wyłącz / włącz nadajnik (profil pilot) | failsafe zgłoszony w ciągu 6 s, RC wraca |
 
 Uwaga dla osi yaw: przy `RUDDER_ONLY` ster kierunku w FBWA łączy koordynację zakrętu (na postoju bardzo silną) z wyrównaniem przechyłu,

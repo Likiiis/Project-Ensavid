@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Local checks to run before every push (there is no CI on GitHub).
 #   tools/check.sh          fast: parameters, unit tests, shell syntax
-#   tools/check.sh --sitl   also the SITL flights (needs a SITL binary: sim/get_sitl.sh or firmware/build.sh sitl, ~8 min)
+#   tools/check.sh --sitl   also the SITL flights (needs a SITL binary: sim/get_sitl.sh or firmware/build.sh sitl, ~10 min)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"

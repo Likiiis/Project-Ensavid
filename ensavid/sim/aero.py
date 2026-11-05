@@ -2,11 +2,17 @@
 
     python -m ensavid.sim.aero [--airframe sim/airframe.json]
 
+    python -m ensavid.sim.aero --alt 300 --temp-offset 15   # airfield 300 m above sea level on a hot day
+
 Prints the lift/drag polar, stall speed, best glide, trim speed with the tail neutral, static margin
 and a level-flight table (throttle, current, climb rate), all computed with the same formulas the
 simulation flies with. Then compares them with the airspeeds ArduPlane will use: AIRSPEED_MIN,
 AIRSPEED_CRUISE, AIRSPEED_MAX, TRIM_THROTTLE and THR_MAX from the parameter files, firmware default
 when the files do not set them. Re-run after replacing the estimates with measured values.
+
+Speeds are equivalent airspeeds (EAS), what the pitot measures and what AIRSPEED_* mean: the stall
+EAS does not change with the air density. Thin air (high field, hot day) only costs propeller thrust,
+so it lowers the fastest level-flight EAS and the climb rate.
 """
 import argparse
 import math
@@ -15,7 +21,7 @@ import sys
 
 from .. import ROOT
 from ..gcs import params as P
-from .model import GRAVITY, RHO, Airframe, thrust_factor, wing_coefficients
+from .model import GRAVITY, RHO, Airframe, air_density, thrust_factor, wing_coefficients
 
 # ArduPlane 4.7.1 defaults (ArduPlane/config.h) for what the parameter files leave unset
 FIRMWARE_DEFAULTS = {"AIRSPEED_MIN": 9.0, "AIRSPEED_CRUISE": 12.0, "AIRSPEED_MAX": 22.0,
@@ -38,8 +44,10 @@ def _max_lift(af):
     return best                                     # (CLmax, alpha at CLmax)
 
 
-def level_flight(af, airspeed, thr_max=1.0):
-    """Steady level flight at this airspeed: dict, or None when the wing cannot lift the weight."""
+def level_flight(af, airspeed, thr_max=1.0, density_ratio=1.0):
+    """Steady level flight at this EAS: dict, or None when the wing cannot lift the weight.
+
+    density_ratio = air density / sea-level standard density (thrust falls with it)."""
     weight = af.mass * GRAVITY
     q = 0.5 * RHO * airspeed * airspeed
     cl_req = weight / (q * af.area)
@@ -56,14 +64,15 @@ def level_flight(af, airspeed, thr_max=1.0):
     cl, cd = wing_coefficients(af, lo)
     drag = q * af.area * cd
     static = sum(m["thrust_max_n"] for m in af.motors)
-    full = static * thrust_factor(af, airspeed) * thr_max ** 2      # thrust ~ throttle^2 in the model
+    tas = airspeed / math.sqrt(density_ratio)
+    full = static * density_ratio * thrust_factor(af, tas) * thr_max ** 2      # thrust ~ throttle^2 in the model
     throttle = math.sqrt(drag / full) * thr_max if 0 < drag <= full else None
-    current = sum(m["current_max_a"] for m in af.motors) * (throttle ** 3 if throttle is not None else thr_max ** 3)
+    current = sum(m["current_max_a"] for m in af.motors) * density_ratio * (throttle ** 3 if throttle is not None else thr_max ** 3)
     return {"alpha_deg": math.degrees(lo), "cl": cl, "cd": cd, "drag_n": drag, "thrust_full_n": full,
-            "throttle": throttle, "climb_full_ms": (full - drag) * airspeed / weight, "current_a": current}
+            "throttle": throttle, "climb_full_ms": (full - drag) * tas / weight, "current_a": current}
 
 
-def characteristics(af, thr_max=1.0):
+def characteristics(af, thr_max=1.0, density_ratio=1.0):
     weight = af.mass * GRAVITY
     a = af.aero
     clmax, alpha_max = _max_lift(af)
@@ -79,9 +88,10 @@ def characteristics(af, thr_max=1.0):
     cl_ms, cd_ms = wing_coefficients(af, sink_alpha)
     alpha_trim = -a["cm0"] / a["cm_alpha"]
     v_max = v_stall
-    while level_flight(af, v_max + 0.1, thr_max) is not None and level_flight(af, v_max + 0.1, thr_max)["throttle"]:
+    while level_flight(af, v_max + 0.1, thr_max, density_ratio) is not None and \
+            level_flight(af, v_max + 0.1, thr_max, density_ratio)["throttle"]:
         v_max += 0.1
-    static = sum(m["thrust_max_n"] for m in af.motors)
+    static = sum(m["thrust_max_n"] for m in af.motors) * density_ratio
     return {
         "mass_kg": af.mass, "wing_loading_g_dm2": af.mass * 1000 / (af.area * 100),
         "aspect_ratio": af.span ** 2 / af.area,
@@ -94,12 +104,12 @@ def characteristics(af, thr_max=1.0):
     }
 
 
-def check_params(af, params):
+def check_params(af, params, density_ratio=1.0):
     """[(level, text)]: ArduPlane airspeed settings against what the model can do."""
     p = dict(FIRMWARE_DEFAULTS)
     p.update({k: v for k, v in params.items() if k in FIRMWARE_DEFAULTS})
     thr_max = p["THR_MAX"] / 100.0
-    ch = characteristics(af, thr_max)
+    ch = characteristics(af, thr_max, density_ratio)
     out = []
     v_min, v_cruise, v_max = p["AIRSPEED_MIN"], p["AIRSPEED_CRUISE"], p["AIRSPEED_MAX"]
     ratio = v_min / ch["v_stall"]
@@ -111,7 +121,7 @@ def check_params(af, params):
     out.append((OK if v_max >= 1.5 * v_min else WARN,
                 "AIRSPEED_MAX %.1f m/s vs 1.5 x AIRSPEED_MIN = %.1f m/s (ArduPlane wants at least that for altitude control)"
                 % (v_max, 1.5 * v_min)))
-    cruise = level_flight(af, v_cruise, thr_max)
+    cruise = level_flight(af, v_cruise, thr_max, density_ratio)
     if cruise is None or cruise["throttle"] is None:
         out.append((WARN, "AIRSPEED_CRUISE %.1f m/s cannot be held in level flight" % v_cruise))
     else:
@@ -122,13 +132,15 @@ def check_params(af, params):
     return out
 
 
-def report(af, params, out=sys.stdout):
+def report(af, params, out=sys.stdout, density_ratio=1.0, air=""):
     def say(text=""):
         print(text, file=out)
 
-    ch = characteristics(af, params.get("THR_MAX", FIRMWARE_DEFAULTS["THR_MAX"]) / 100.0)
+    ch = characteristics(af, params.get("THR_MAX", FIRMWARE_DEFAULTS["THR_MAX"]) / 100.0, density_ratio)
     say("airframe: %.2f kg, wing %.2f m2, span %.2f m, aspect ratio %.1f, wing loading %.0f g/dm2"
         % (ch["mass_kg"], af.area, af.span, ch["aspect_ratio"], ch["wing_loading_g_dm2"]))
+    say("air: %s density %.3f kg/m3 (%.0f %% of sea-level standard); speeds below are EAS"
+        % (air, RHO * density_ratio, 100 * density_ratio))
     say()
     say("polar (wing + airframe):   alpha deg    CL     CD    L/D")
     for deg, cl, cd in polar(af):
@@ -145,7 +157,7 @@ def report(af, params, out=sys.stdout):
     say("level flight:  m/s   alpha deg   L/D   drag N   throttle   current A   climb at full m/s")
     v = math.ceil(ch["v_stall"])
     while v <= ch["v_max_level"] + 4:
-        lf = level_flight(af, v)
+        lf = level_flight(af, v, density_ratio=density_ratio)
         if lf is not None:
             thr = "%5.0f %%" % (100 * lf["throttle"]) if lf["throttle"] is not None else "  >100%"
             say("              %3d     %5.1f     %4.1f   %5.2f    %s     %5.1f       %+5.2f"
@@ -153,7 +165,7 @@ def report(af, params, out=sys.stdout):
         v += 2
     say()
     say("ArduPlane airspeeds (parameter files, firmware default where unset):")
-    for level, text in check_params(af, params):
+    for level, text in check_params(af, params, density_ratio):
         say("  [%-4s] %s" % (level, text))
 
 
@@ -161,9 +173,13 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Aerodynamic characteristics of the Ensavid airframe model")
     ap.add_argument("--airframe", default=os.path.join(ROOT, "sim", "airframe.json"))
     ap.add_argument("--profile", default="pilot", choices=sorted(P.PROFILES), help="parameter profile to check")
+    ap.add_argument("--alt", type=float, default=0.0, help="altitude above sea level, m (default 0)")
+    ap.add_argument("--temp-offset", type=float, default=0.0, help="temperature above the standard atmosphere, deg C")
     args = ap.parse_args(argv)
     af = Airframe.load(args.airframe)
-    report(af, P.expected(args.profile))
+    temp = 15.0 - 0.0065 * args.alt + args.temp_offset
+    report(af, P.expected(args.profile), density_ratio=air_density(args.alt, args.temp_offset) / RHO,
+           air="%.0f m above sea level, %.0f C:" % (args.alt, temp))
     return 0
 
 

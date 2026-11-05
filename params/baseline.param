@@ -114,12 +114,14 @@ ROLL_LIMIT_DEG,30
 RTL_ALTITUDE,60
 
 # --- Starting values for this airframe (SITL on the CAD model, 1.4 kg assumed; see docs/simulation.md)
-# 0.9 x 0.18 m wing: stall ~12.2 m/s, fastest level flight ~19.8 m/s on 8 in props. The defaults
-# (9 / 12 / 22 m/s) fly below the stall. Re-check with `python -m ensavid.sim.aero` once the aircraft is
-# weighed: the stall speed grows with the square root of the mass.
+# 0.9 x 0.18 m wing: stall ~12.2 m/s, fastest level flight ~19.8 m/s on 8 in props in standard air,
+# 18.9 m/s on a 32 C day (thin air, less thrust), hence MAX 18. The defaults (9 / 12 / 22 m/s) fly below
+# the stall. Gusts of 1.5 m/s in a 6 m/s wind already pull the airspeed down to ~12 m/s in SITL: little
+# margin, fly in light wind. Re-check with `python -m ensavid.sim.aero [--alt M --temp-offset C]` once the
+# aircraft is weighed: the stall speed grows with the square root of the mass.
 AIRSPEED_MIN,15
 AIRSPEED_CRUISE,16
-AIRSPEED_MAX,19
+AIRSPEED_MAX,18
 TRIM_THROTTLE,60
 # Roll is flown through yaw and differential thrust, much weaker than ailerons: with the default rate
 # gains the model misses the demanded bank by 17-30 deg RMS in an AUTO mission. AUTOTUNE in SITL gave

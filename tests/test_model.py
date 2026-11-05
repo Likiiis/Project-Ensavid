@@ -99,3 +99,37 @@ def test_prop_reaction_torque_direction():
     ac.motor_cmd = [0.8]
     _, moment, _ = ac._thrust((0.0, 0.0, 0.0))
     assert moment[0] < 0                                    # the airframe rolls left, against the prop
+
+
+def test_standard_atmosphere_density():
+    from ensavid.sim.model import air_density
+    assert abs(air_density(0.0) - 1.225) < 0.001
+    assert abs(air_density(584.0) - 1.157) < 0.003            # ArduPilot SITL home (CMAC)
+    assert air_density(200.0, temp_offset_c=17.0) < air_density(200.0) < air_density(200.0, temp_offset_c=-25.0)
+
+
+def test_pitot_reading_matches_dynamic_pressure_on_a_hot_day():
+    from ensavid.sim.model import RHO, air_density
+    for temp in (0.0, 20.0):
+        ac = Aircraft(AF, home_alt_m=300.0)
+        ac.temp_offset = temp
+        run(ac, [2000] * 2 + [0] * 2 + [1500, 1500] + [0] * 10, 8)
+        sent = ac.json_state()["airspeed"]
+        alt = 300.0 - ac.pos[2]
+        eas_sitl = sent * math.sqrt(air_density(alt) / RHO)         # what SITL turns it into (standard atmosphere)
+        eas_true = ac.airspeed * math.sqrt(ac.rho / RHO)            # what the real pitot would measure
+        assert abs(eas_sitl - eas_true) < 1e-6
+
+
+def test_turbulence_has_the_requested_strength():
+    ac = Aircraft(AF)
+    ac.turbulence, ac.airspeed = 2.0, 20.0          # correlation time 100 m / 20 m/s = 5 s
+    gusts = []
+    for i in range(200000):                         # 500 s of air in 2.5 ms steps
+        ac._update_air(0.0025)
+        if i % 40 == 0:
+            gusts.append(ac.gust)
+    for axis in range(3):
+        values = [g[axis] for g in gusts[400:]]
+        std = math.sqrt(sum(x * x for x in values) / len(values))
+        assert 1.6 < std < 2.4, (axis, std)

@@ -43,7 +43,9 @@ sim/run_sitl.sh laptop    # sterowanie z laptopa: brak odbiornika RC, SERIAL1 wy
 - Profil pilot: drążki ustawia się, wysyłając JSON na port sterujący modelu, np.
   `echo '{"rc_5": 2000}' | nc -u -w0 127.0.0.1 9003` (CH5 = uzbrojenie), `{"rc_6": 1500}` (FBWA), `{"rc_4": 1800}` (roll w prawo).
 - Profil laptop: QGroundControl / Mission Planner łączą się po UDP 14550 dokładnie tak jak z prawdziwym Pocket.
-- Wiatr: `{"wind": [3, 0, 0]}` (m/s, N/E/D) na ten sam port.
+- Powietrze na ten sam port: `{"wind": [0, 6, 0]}` (m/s, N/E/D, kierunek ruchu powietrza: tu na wschód), `{"turbulence": 1.5}`
+  (porywy, m/s), `{"temperature_offset": 15}` (°C ponad atmosferę wzorcową). Od startu: `SIM_AIR="--wind 0 6 0 --turbulence 1.5"
+  sim/run_sitl.sh pilot`. Szczegóły w sekcji „Powietrze”.
 - SITL nie reaguje na SIGTERM; zatrzymanie: Ctrl+C w terminalu lub `kill -9`. Skrypt odmawia startu, gdy port 5760 jest zajęty,
   i podaje PID starego SITL.
 
@@ -139,11 +141,50 @@ pochodne stateczności i biegunową; waga ciągu z wattomierzem daje `thrust_max
 (`prop_pitch_speed_ms`, ok. skok × obroty pod obciążeniem). Po podmianie liczb w `sim/airframe.json` uruchom ponownie
 `python -m ensavid.sim.aero` i `tools/check.sh --sitl`.
 
+## Powietrze
+
+| | W modelu | W rzeczywistości |
+|---|---|---|
+| gęstość | atmosfera wzorcowa (ISA) dla wysokości lotniska + wysokości lotu, z przesunięciem temperatury | zależy od ciśnienia, temperatury i (słabo) wilgotności: w Polsce ok. 1,13–1,34 kg/m³ |
+| wysokość lotniska | z `SITL_HOME` (domyślnie lotnisko testowe ArduPilota, 584 m n.p.m., gęstość 1,158 kg/m³, czyli 95 % normy) | Twoje lotnisko: ustaw `SITL_HOME=lat,lon,wysokość_n.p.m.,kurs` |
+| wiatr | stały wektor | zmienny, słabnie przy ziemi |
+| porywy | turbulencja: losowe porywy o zadanej sile (odchylenie standardowe na oś), skorelowane na ok. 100 m (proces Gaussa–Markowa, uproszczony model Drydena) | turbulencja, termika, rotory za przeszkodami |
+| pitot | czysty odczyt ciśnienia dynamicznego (plus szum SITL) | błąd ustawienia i kalibracji (`ARSPD_RATIO`), szum |
+
+Jak to widzi autopilot: pitot mierzy ciśnienie dynamiczne, czyli **prędkość równoważną (EAS)**, i w EAS są `AIRSPEED_*`.
+Przeciągnięcie wypada zawsze przy tej samej EAS, więc `AIRSPEED_MIN` chroni niezależnie od pogody. Rzadsze powietrze
+(wysoko, upał) zabiera natomiast ciąg śmigieł. Na tym płatowcu:
+
+| Warunki | gęstość | ciąg / ciężar | maks. lot poziomy (EAS) |
+|---|---|---|---|
+| zima, 100 m n.p.m., −11 °C | 108 % | 1,11 | 20,7 m/s |
+| norma, poziom morza, 15 °C | 100 % | 1,02 | 19,8 m/s |
+| lato, 200 m n.p.m., 32 °C | 92 % | 0,94 | 18,9 m/s |
+
+Stąd `AIRSPEED_MAX` 18 m/s w baseline. Przeliczenie dla innych warunków: `python -m ensavid.sim.aero --alt 200 --temp-offset 17`.
+Prędkość względem ziemi (start, lądowanie, rzut z ręki) rośnie w rzadkim powietrzu: przeciągnięcie 12,2 m/s EAS to 12,7 m/s
+prędkości rzeczywistej w upale.
+
+Wcześniej model liczył zawsze z gęstością na poziomie morza, a SITL przeliczał pitot dla 584 m. Autopilot widział wtedy
+prędkość o ok. 3 % mniejszą od tej, którą „czuł” model. Teraz obie strony używają tej samej atmosfery; przy temperaturze innej
+niż wzorcowa model tak koryguje prędkość wysyłaną do SITL, żeby odczyt pitota odpowiadał prawdziwemu ciśnieniu dynamicznemu.
+
+W wietrze i porywach (misja AUTO, test `pytest -m sitl -k wind`):
+
+| Powietrze | czas misji | błąd przechyłu RMS | min. prędkość (EAS) |
+|---|---|---|---|
+| bez wiatru | 60 s | 6,2° | 14,0 m/s |
+| wiatr 6 m/s + porywy 1,5 m/s | 81 s | 10,0° | 12,0 m/s |
+| wiatr 8 m/s + porywy 2,5 m/s | 149 s | 4,8° | 12,1 m/s |
+
+Misja się udaje, ale w porywach prędkość schodzi do przeciągnięcia (12,2 m/s): wąski zakres prędkości tego płatowca
+(15–18 m/s) zostawia na porywy mało zapasu. Na pierwsze loty: słaby wiatr, bez porywów.
+
 ## Testy
 
 ```
 pytest              # szybkie testy jednostkowe (parametry, preflight, fizyka), < 1 s
-pytest -m sitl      # pełne loty w SITL, ok. 8 min
+pytest -m sitl      # pełne loty w SITL, ok. 10 min
 tools/check.sh --sitl   # wszystko naraz (nie ma CI na GitHubie, uruchamiaj przed pushem)
 ```
 
@@ -153,7 +194,8 @@ tools/check.sh --sitl   # wszystko naraz (nie ma CI na GitHubie, uruchamiaj prze
 2. **Profil laptop:** strumienie `MAV2_*` po UDP 14550, uzbrojenie przez `RC_CHANNELS_OVERRIDE`, start, po utracie łącza ELRS → RTL.
 3. **Łatka `ROLL_DT_GAIN`:** przy `RUDD_DT_GAIN=0` drążek roll sam rozdziela gaz lewy/prawy.
 4. **Sterowanie z laptopa:** wgranie misji po łączu jak przez ELRS, lot AUTO przez punkty, potem „leć tutaj” w GUIDED.
-5. **Mostek joysticka (Pocket po USB):** sztuczny joystick (FIFO) → mostek → SITL w obu profilach: drążek CH4 dochodzi do FC,
+5. **Wiatr i porywy:** misja AUTO przy wietrze bocznym 6 m/s i porywach 1,5 m/s: wszystkie punkty, bez utraty wysokości (powyżej 35 m).
+6. **Mostek joysticka (Pocket po USB):** sztuczny joystick (FIFO) → mostek → SITL w obu profilach: drążek CH4 dochodzi do FC,
    uzbrojenie CH5, FBWA z CH6; zamknięcie mostka w profilu pilot daje failsafe RC.
 
 ## Co symulacja już wykazała
@@ -186,5 +228,7 @@ tools/check.sh --sitl   # wszystko naraz (nie ma CI na GitHubie, uruchamiaj prze
 
 Prosta aerodynamika (współczynniki liniowe + przeciągnięcie). Strumień śmigła i moment reakcyjny liczone uproszczoną teorią pędu
 (bez zawirowania strumienia i bez jego wpływu na ogon), bez efektu przypowierzchniowego, płaski pas startowy (model startuje
-z kół, choć płatowiec ich nie ma), stała gęstość powietrza. Wyniki są jakościowe: służą do sprawdzenia konfiguracji, trybów i failsafe'ów
+z kół, choć płatowiec ich nie ma). Powietrze: atmosfera wzorcowa z przesunięciem temperatury, stały wiatr bez gradientu przy ziemi,
+porywy tylko liniowe (bez wirowych porywów przechylających skrzydło), bez termiki i wilgotności. Ciąg śmigieł skaluje się
+wprost z gęstością (w rzeczywistości silnik w rzadszym powietrzu kręci się trochę szybciej, więc traci nieco mniej). Wyniki są jakościowe: służą do sprawdzenia konfiguracji, trybów i failsafe'ów
 oraz do wychwycenia błędów, nie zastępują testów na ziemi ani ostrożnego pierwszego lotu.

@@ -43,7 +43,10 @@ mkdir -p "$RUN_DIR"
 cd "$RUN_DIR"
 
 heading="${HOME_LOC##*,}"
-python3 -m ensavid.sim.backend --heading "$heading" "${BACKEND_ARGS[@]}" &
+home_alt="$(echo "$HOME_LOC" | cut -d, -f3)"
+# extra backend options, e.g. SIM_AIR="--wind 0 6 0 --turbulence 1.5 --temp-offset 15"
+# shellcheck disable=SC2086
+python3 -m ensavid.sim.backend --heading "$heading" --home-alt "$home_alt" "${BACKEND_ARGS[@]}" ${SIM_AIR:-} &
 BACKEND_PID=$!
 trap 'kill $BACKEND_PID 2>/dev/null || true' EXIT
 

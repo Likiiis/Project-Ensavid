@@ -250,6 +250,32 @@ def test_battery_failsafe_sag_compensated(sitl):
     v.close()
 
 
+@pytest.mark.parametrize("sitl", ["pilot"], indirect=True)
+def test_auto_mission_in_wind_and_turbulence(sitl):
+    """Box mission in AUTO with a 6 m/s crosswind and 1.5 m/s gusts: the narrow speed band has to hold the height."""
+    from ensavid.gcs import mission as M
+    v = Vehicle("sitl", timeout=60)
+    assert wait_until(v, lambda: ekf_ready(v), 90), "EKF/pre-arm never became ready"
+    M.upload(v, M.load_wpl(os.path.join(ROOT, "sim", "missions", "box.waypoints")))
+    rc_backend(rc_5=2000)
+    assert wait_until(v, lambda: v.armed, 10), v.statustext[-5:]
+    assert v.set_mode("AUTO")
+    rc_backend(wind=[0, 6, 0], turbulence=1.5)              # air moving east, across the north runway
+    reached, heights = set(), []
+
+    def track():
+        msg = v.latest.get("MISSION_ITEM_REACHED")
+        if msg is not None:
+            reached.add(msg.seq)
+        pos = v.latest.get("GLOBAL_POSITION_INT")
+        if 2 in reached and pos is not None:
+            heights.append(pos.relative_alt / 1000.0)
+        return {2, 3, 4}.issubset(reached)
+    assert wait_until(v, track, 150), "waypoints reached: %s" % sorted(reached)
+    assert min(heights) > 35, "lost height in the gusts: %.0f m above home" % min(heights)
+    v.close()
+
+
 class ScriptedPilot:
     """Plays the pilot for ensavid groundtest against the SITL backend."""
     ACTIONS = {

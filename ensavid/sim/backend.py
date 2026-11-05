@@ -5,9 +5,10 @@ Run next to the arduplane SITL binary started with --model JSON:127.0.0.1 (see s
 RC input: unless --no-rc is given the backend also acts as the RC receiver (like the CRSF link in
 the pilot profile). Stick values are changed by sending JSON to the control port, e.g.
     echo '{"rc_5": 2000}' | nc -u -w0 127.0.0.1 9003
-Also accepted: {"wind": [n, e, d]} in m/s, {"soc": 0.5} (battery state of charge 0..1),
-{"tilt": [roll_deg, pitch_deg]} / {"tilt": null} (airframe held tilted on the ground) and
-{"rc_off": true} (transmitter switched off).
+Also accepted: {"wind": [n, e, d]} in m/s (the direction the air moves), {"turbulence": 1.5} (gust
+standard deviation per axis, m/s), {"temperature_offset": 15} (degrees C above the standard atmosphere),
+{"soc": 0.5} (battery state of charge 0..1), {"tilt": [roll_deg, pitch_deg]} / {"tilt": null} (airframe
+held tilted on the ground) and {"rc_off": true} (transmitter switched off).
 With --no-rc the vehicle only gets RC from MAVLink RC_CHANNELS_OVERRIDE, as with the ELRS
 MAVLink link in the laptop profile.
 """
@@ -57,6 +58,10 @@ class Backend:
             return
         if "wind" in msg:
             self.ac.wind = tuple(float(x) for x in msg["wind"])
+        if "turbulence" in msg:
+            self.ac.turbulence = max(0.0, float(msg["turbulence"]))
+        if "temperature_offset" in msg:
+            self.ac.temp_offset = float(msg["temperature_offset"])
         if "soc" in msg:
             self.ac.soc = max(0.0, min(1.0, float(msg["soc"])))
         if "tilt" in msg:        # [roll_deg, pitch_deg] held on the ground, null to release
@@ -101,9 +106,17 @@ def main(argv=None):
     ap.add_argument("--port", type=int, default=9002)
     ap.add_argument("--control-port", type=int, default=9003)
     ap.add_argument("--heading", type=float, default=0.0, help="initial heading in degrees")
+    ap.add_argument("--home-alt", type=float, default=0.0, help="home altitude above sea level, m (air density)")
+    ap.add_argument("--temp-offset", type=float, default=0.0, help="air temperature above the standard atmosphere, deg C")
+    ap.add_argument("--wind", type=float, nargs=3, metavar=("N", "E", "D"), help="steady wind, m/s (direction the air moves)")
+    ap.add_argument("--turbulence", type=float, default=0.0, help="gust standard deviation per axis, m/s")
+    ap.add_argument("--seed", type=int, default=1, help="random seed for the turbulence")
     ap.add_argument("--no-rc", action="store_true", help="do not act as the RC receiver (laptop profile)")
     args = ap.parse_args(argv)
-    aircraft = Aircraft(Airframe.load(args.airframe), yaw=math.radians(args.heading))
+    aircraft = Aircraft(Airframe.load(args.airframe), yaw=math.radians(args.heading), home_alt_m=args.home_alt, seed=args.seed)
+    aircraft.temp_offset, aircraft.turbulence = args.temp_offset, args.turbulence
+    if args.wind:
+        aircraft.wind = tuple(args.wind)
     Backend(aircraft, args.port, args.control_port, rc=not args.no_rc).run()
 
 

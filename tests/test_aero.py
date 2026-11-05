@@ -55,3 +55,12 @@ def test_report_runs_on_the_repository_airframe():
     out = io.StringIO()
     A.report(AF, {}, out=out)
     assert "stall" in out.getvalue() and "AIRSPEED_MIN" in out.getvalue()
+
+
+def test_thin_air_costs_thrust_not_stall_speed():
+    from ensavid.sim.model import RHO, air_density
+    hot = air_density(200.0, temp_offset_c=17.0) / RHO
+    std, thin = A.characteristics(AF), A.characteristics(AF, density_ratio=hot)
+    assert math.isclose(std["v_stall"], thin["v_stall"])          # EAS: the pitot sees the same stall
+    assert thin["v_max_level"] < std["v_max_level"]
+    assert thin["thrust_static_n"] < std["thrust_static_n"]

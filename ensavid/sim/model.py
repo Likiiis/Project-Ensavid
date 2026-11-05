@@ -8,11 +8,20 @@ airframe with its reaction torque, so a thrust difference also rolls the aircraf
 """
 import json
 import math
+import random
 
 from . import vec
 
 GRAVITY = 9.80665
-RHO = 1.225
+RHO = 1.225                # sea-level standard density: reference for equivalent airspeed (EAS)
+TURBULENCE_LENGTH_M = 100.0   # gust correlation length near the ground
+
+
+def air_density(alt_amsl, temp_offset_c=0.0):
+    """Air density (kg/m3): standard atmosphere pressure at this altitude, temperature shifted by temp_offset_c."""
+    t_std = 288.15 - 0.0065 * alt_amsl
+    pressure = 101325.0 * (t_std / 288.15) ** 5.25588
+    return pressure / (287.053 * (t_std + temp_offset_c))
 MAX_SUBSTEP = 0.0025
 HAND_TILT_RATE = math.radians(60)   # rad/s, bench tilt by hand
 
@@ -77,10 +86,19 @@ def _lag(value, target, tau, dt):
 
 
 class Aircraft:
-    """Rigid body state plus actuator and battery state. Earth frame is NED, origin at home."""
+    """Rigid body state plus actuator and battery state. Earth frame is NED, origin at home.
 
-    def __init__(self, airframe, yaw=0.0):
+    The air: standard atmosphere at home_alt_m above sea level plus height, temperature shifted by
+    temp_offset_c (hot or cold day), a steady wind (N/E/D, the direction the air moves) and optional
+    turbulence: random gusts of turbulence_ms standard deviation per axis, correlated over ~100 m.
+    """
+
+    def __init__(self, airframe, yaw=0.0, home_alt_m=0.0, seed=1):
         self.af = airframe
+        self.home_alt = home_alt_m
+        self.temp_offset = 0.0
+        self.turbulence = 0.0
+        self.rng = random.Random(seed)
         self.reset(yaw)
 
     def reset(self, yaw=0.0):
@@ -93,6 +111,8 @@ class Aircraft:
         self.elevator = 0.0
         self.rudder = 0.0
         self.wind = (0.0, 0.0, 0.0)
+        self.gust = (0.0, 0.0, 0.0)
+        self.rho = air_density(self.home_alt, self.temp_offset)
         self.soc = 1.0
         self.current = 0.0
         self.voltage = self._ocv()
@@ -124,7 +144,7 @@ class Aircraft:
         c_pitch = a["cm0"] + a["cm_alpha"] * alpha + a["cm_q"] * qh + a["cm_de"] * self.elevator
         c_yaw = a["cn_beta"] * beta + a["cn_p"] * ph + a["cn_r"] * rh + a["cn_dr"] * self.rudder
 
-        qs = 0.5 * RHO * speed * speed * af.area
+        qs = 0.5 * self.rho * speed * speed * af.area
         force = (qs * (-cd * math.cos(alpha) + cl * math.sin(alpha)),
                  qs * cy,
                  qs * (-cd * math.sin(alpha) - cl * math.cos(alpha)))
@@ -134,7 +154,7 @@ class Aircraft:
     def _thrust(self, v_air_b):
         fx = mx = my = mz = 0.0
         current = 0.0
-        speed_factor = thrust_factor(self.af, v_air_b[0])
+        speed_factor = thrust_factor(self.af, v_air_b[0]) * self.rho / RHO   # props push less in thin air
         self.motor_thrust = []
         for m, u in zip(self.af.motors, self.motor_cmd):
             t = m["thrust_max_n"] * m.get("efficiency", 1.0) * u * u * speed_factor
@@ -144,7 +164,7 @@ class Aircraft:
             mx += -m.get("spin", 0) * m.get("torque_per_thrust_m", 0.0) * t
             my += m.get("z_m", 0.0) * t
             mz += -m["y_m"] * t
-            current += m["current_max_a"] * u ** 3
+            current += m["current_max_a"] * u ** 3 * self.rho / RHO
         return (fx, 0.0, 0.0), (mx, my, mz), current
 
     def _slipstream(self, v_air_b):
@@ -163,9 +183,9 @@ class Aircraft:
             if span <= 0.0 or t <= 0.0:
                 continue
             disc = math.pi * m["prop_diameter_m"] ** 2 / 4
-            far = math.sqrt(speed * speed + 2 * t / (RHO * disc))      # fully developed slipstream
+            far = math.sqrt(speed * speed + 2 * t / (self.rho * disc))  # fully developed slipstream
             v_wing = speed + k * (far - speed)                          # not yet fully accelerated at the wing
-            dq = 0.5 * RHO * (v_wing * v_wing - speed * speed)
+            dq = 0.5 * self.rho * (v_wing * v_wing - speed * speed)
             area = span * self.af.chord
             lift, drag = dq * area * cl, dq * area * cd
             fx -= drag
@@ -195,9 +215,20 @@ class Aircraft:
         accel_e = vec.scale(vec.sub(self.vel, vel_start), 1.0 / dt)
         self.accel_body = vec.earth_to_body(self.q, vec.sub(accel_e, (0.0, 0.0, GRAVITY)))
 
+    def _update_air(self, h):
+        self.rho = air_density(self.home_alt - self.pos[2], self.temp_offset)
+        if self.turbulence <= 0.0:
+            self.gust = (0.0, 0.0, 0.0)
+            return
+        # first-order Gauss-Markov gusts (a simple Dryden-like model), time constant = length / airspeed
+        decay = math.exp(-h * max(self.airspeed, 5.0) / TURBULENCE_LENGTH_M)
+        kick = self.turbulence * math.sqrt(1.0 - decay * decay)
+        self.gust = tuple(g * decay + kick * self.rng.gauss(0.0, 1.0) for g in self.gust)
+
     def _substep(self, h):
         af = self.af
-        v_air_b = vec.earth_to_body(self.q, vec.sub(self.vel, self.wind))
+        self._update_air(h)
+        v_air_b = vec.earth_to_body(self.q, vec.sub(self.vel, vec.add(self.wind, self.gust)))
         f_aero, m_aero, self.airspeed = self._aero(v_air_b)
         f_thr, m_thr, self.current = self._thrust(v_air_b)
         f_slip, m_slip = self._slipstream(v_air_b)
@@ -273,6 +304,8 @@ class Aircraft:
             "position": list(self.pos),
             "velocity": list(self.vel),
             "quaternion": list(self.q),
-            "airspeed": self.airspeed,
+            # SITL treats this as true airspeed and derives the pitot reading with the standard atmosphere;
+            # scale it so that reading matches the real dynamic pressure on a non-standard day
+            "airspeed": self.airspeed * math.sqrt(self.rho / air_density(self.home_alt - self.pos[2])),
             "battery": {"voltage": self.voltage, "current": self.current},
         }

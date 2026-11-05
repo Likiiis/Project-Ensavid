@@ -1,20 +1,27 @@
 {
-  "_comment": "Ensavid airframe for the SITL physics backend. Every number marked ESTIMATE is a placeholder until the real airframe is measured; replace them and re-run the sim. Body axes: x forward, y right, z down.",
+  "_comment": "Ensavid airframe for the SITL physics backend. Body axes: x forward, y right, z down. Geometry from the CAD model Drone_assembly_hullA_v2 (SolidWorks STEP, 2026-11-05); derivatives estimated from that geometry with textbook methods. Everything listed in _estimates is not measured yet.",
+  "_source": {
+    "wing": "900 x 180 mm rectangular, NACA 0015, no dihedral, no twist, mid wing on the fuselage axis, incidence 2.9 deg (sign assumed nose up)",
+    "fuselage": "80 mm tube, 450 mm + 200 mm tail cone on a 2-axis gimbal at 475 mm behind the wing quarter chord",
+    "tail": "H tail on the moving cone: stabiliser 358 x 70 mm, two fins 140 x 70 mm symmetric above and below the axis; tail volume Vh 0.41, Vv 0.063",
+    "motors": "2x A2212 1400KV tractors at y = +-152 mm on the fuselage axis height; 8 in props (fuselage clearance limit 8.5 in)"
+  },
+  "_estimates": ["mass_kg (1.4 kg assumes LW-PLA prints; PLA would be ~2.3 kg)", "inertia_kgm2", "aero", "motors.thrust_max_n", "motors.current_max_a",
+                 "motors.torque_per_thrust_m", "prop_pitch_speed_ms", "slipstream", "tail.pitch_max_rad", "tail.yaw_max_rad", "CG at 27 % of the chord (assumed balanced)"],
 
-  "mass_kg": 1.86,
-  "_mass_kg": "2.0 kg estimate of the 4-motor layout minus 2 motors, 2 ESCs and 2 props (~140 g)",
-  "inertia_kgm2": {"ixx": 0.135, "iyy": 0.12, "izz": 0.235},
-  "wing": {"area_m2": 0.40, "span_m": 1.6, "chord_m": 0.25, "oswald": 0.8},
-  "_estimates": ["mass_kg", "inertia_kgm2", "wing", "aero", "motors.thrust_max_n", "motors.current_max_a", "motors.y_m", "tail"],
+  "mass_kg": 1.4,
+  "inertia_kgm2": {"ixx": 0.040, "iyy": 0.045, "izz": 0.080},
+  "wing": {"area_m2": 0.162, "span_m": 0.90, "chord_m": 0.18, "oswald": 0.80},
 
   "aero": {
-    "cl0": 0.30, "cl_alpha": 5.0, "alpha_stall_rad": 0.26, "stall_sharpness": 50.0,
-    "cd0": 0.045,
-    "cy_beta": -0.6, "cy_dr": -0.15,
-    "cl_beta": -0.08, "_cl_beta": "dihedral effect: roll caused by sideslip. The airframe rolls only through this term, so it decides whether rudder-only roll works at all",
-    "cl_p": -0.45, "cl_r": 0.10, "cl_dr": -0.02,
-    "cm0": 0.02, "cm_alpha": -0.6, "cm_q": -12.0, "cm_de": 0.9,
-    "cn_beta": 0.08, "cn_p": -0.03, "cn_r": -0.12, "cn_dr": 0.08
+    "cl0": 0.18, "_cl0": "wing incidence 2.9 deg minus tail downwash",
+    "cl_alpha": 4.3, "alpha_stall_rad": 0.24, "stall_sharpness": 50.0, "_stall": "CLmax ~0.93 at a wing angle of ~14 deg (NACA 0015, Re ~2e5)",
+    "cd0": 0.040, "_cd0": "thick NACA 0015 wing, 80 mm fuselage, 8.4 mm flat tail plates, nacelles, gimbal gap",
+    "cy_beta": -0.48, "cy_dr": -0.38,
+    "cl_beta": -0.01, "_cl_beta": "no dihedral, mid wing, fins symmetric about the axis: almost no roll from sideslip, so the tail alone cannot bank the aircraft",
+    "cl_p": -0.50, "cl_r": 0.10, "cl_dr": 0.0,
+    "cm0": 0.035, "cm_alpha": -0.43, "cm_q": -7.5, "cm_de": 1.3,
+    "cn_beta": 0.15, "cn_p": -0.05, "cn_r": -0.22, "cn_dr": 0.20
   },
 
   "tail": {
@@ -25,13 +32,17 @@
   },
 
   "motors": [
-    {"name": "left (tractor)",  "channel": 1, "y_m": -0.35, "z_m": 0.0, "thrust_max_n": 7.0, "current_max_a": 15.0},
-    {"name": "right (tractor)", "channel": 2, "y_m":  0.35, "z_m": 0.0, "thrust_max_n": 7.0, "current_max_a": 15.0}
+    {"name": "left (tractor)",  "channel": 1, "y_m": -0.152, "z_m": 0.0, "thrust_max_n": 7.0, "current_max_a": 15.0,
+     "prop_diameter_m": 0.203, "blown_span_m": 0.148, "torque_per_thrust_m": 0.014, "spin": -1},
+    {"name": "right (tractor)", "channel": 2, "y_m":  0.152, "z_m": 0.0, "thrust_max_n": 7.0, "current_max_a": 15.0,
+     "prop_diameter_m": 0.203, "blown_span_m": 0.148, "torque_per_thrust_m": 0.014, "spin": 1}
   ],
+  "_spin": "seen from behind: +1 clockwise, -1 counter-clockwise. Left CCW / right CW makes the reaction torque roll the aircraft the same way as the yaw from a thrust difference",
   "motor_tau_s": 0.05,
-  "prop_pitch_speed_ms": 25.0,
+  "prop_pitch_speed_ms": 23.0,
+  "slipstream": {"factor": 0.75, "cd": 0.015, "_factor": "share of the far-wake velocity increase reached at the wing (prop ~40 mm ahead of the leading edge)"},
 
-  "battery": {"cells": 3, "capacity_mah": 3000, "internal_resistance_ohm": 0.025},
+  "battery": {"cells": 3, "capacity_mah": 2200, "internal_resistance_ohm": 0.030},
 
   "ground": {"rolling_friction": 0.05, "yaw_damping": 4.0}
 }

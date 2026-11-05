@@ -12,10 +12,11 @@ AF = Airframe.load(os.path.join(ROOT, "sim", "airframe.json"))
 
 def test_level_flight_balances_lift_and_thrust():
     weight = AF.mass * GRAVITY
-    lf = A.level_flight(AF, 12.0)
-    lift = 0.5 * 1.225 * 12.0 ** 2 * AF.area * lf["cl"]
+    v = 1.3 * A.characteristics(AF)["v_stall"]
+    lf = A.level_flight(AF, v)
+    lift = 0.5 * 1.225 * v ** 2 * AF.area * lf["cl"]
     assert math.isclose(lift, weight, rel_tol=1e-3)
-    thrust = sum(m["thrust_max_n"] for m in AF.motors) * thrust_factor(AF, 12.0) * lf["throttle"] ** 2
+    thrust = sum(m["thrust_max_n"] for m in AF.motors) * thrust_factor(AF, v) * lf["throttle"] ** 2
     assert math.isclose(thrust, lf["drag_n"], rel_tol=1e-6)
 
 
@@ -32,13 +33,22 @@ def test_characteristics_are_ordered():
     assert ch["static_margin"] > 0                      # cm_alpha < 0: statically stable in pitch
 
 
-def test_airspeed_checks_flag_unreachable_max():
-    findings = A.check_params(AF, {"AIRSPEED_MAX": 40})
-    assert any(level == A.WARN and "AIRSPEED_MAX 40.0" in text and "unreachable" in text for level, text in findings)
+def _level(findings, start):
+    return next(level for level, text in findings if text.startswith(start))
+
+
+def test_airspeed_checks():
     ch = A.characteristics(AF)
-    good = {"AIRSPEED_MIN": round(ch["v_stall"] * 1.3, 1), "AIRSPEED_MAX": math.floor(ch["v_max_level"]),
-            "AIRSPEED_CRUISE": 12.0, "TRIM_THROTTLE": 55}
-    assert [t for level, t in A.check_params(AF, good) if level == A.WARN] == []
+    bad = A.check_params(AF, {"AIRSPEED_MIN": round(ch["v_stall"], 1), "AIRSPEED_MAX": 40})
+    assert _level(bad, "AIRSPEED_MIN") == A.WARN
+    assert any(level == A.WARN and "unreachable" in text for level, text in bad)
+    cruise = round(1.35 * ch["v_stall"])
+    throttle = 100 * A.level_flight(AF, cruise)["throttle"]
+    good = A.check_params(AF, {"AIRSPEED_MIN": round(ch["v_stall"] * 1.25, 1), "AIRSPEED_MAX": math.floor(ch["v_max_level"]),
+                               "AIRSPEED_CRUISE": cruise, "TRIM_THROTTLE": round(throttle)})
+    assert _level(good, "AIRSPEED_MIN") == A.OK
+    assert _level(good, "AIRSPEED_MAX %.1f m/s, fastest" % math.floor(ch["v_max_level"])) == A.OK
+    assert _level(good, "AIRSPEED_CRUISE") == A.OK
 
 
 def test_report_runs_on_the_repository_airframe():

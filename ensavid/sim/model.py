@@ -1,9 +1,10 @@
 """6-DOF flight model of the Ensavid airframe.
 
 No ailerons: an all-moving tail rotated on two axes (pitch, yaw) and two tractor motors, one on
-each side. Left/right thrust difference makes yaw; roll only appears through the
-sideslip-to-roll coupling (cl_beta, i.e. dihedral), which is exactly what the autopilot relies
-on with RUDDER_ONLY.
+each side. Left/right thrust difference makes yaw. Roll comes from the sideslip-to-roll coupling
+(cl_beta, i.e. dihedral), which the autopilot relies on with RUDDER_ONLY, and from the motors
+themselves: each propeller blows the wing section behind it (slipstream lift) and pushes back on the
+airframe with its reaction torque, so a thrust difference also rolls the aircraft.
 """
 import json
 import math
@@ -31,6 +32,7 @@ class Airframe:
         self.prop_pitch_speed = cfg["prop_pitch_speed_ms"]
         self.battery = cfg["battery"]
         self.ground = cfg["ground"]
+        self.slipstream = cfg.get("slipstream", {"factor": 0.0})
 
     @classmethod
     def load(cls, path):
@@ -130,16 +132,47 @@ class Aircraft:
         return force, moment, speed
 
     def _thrust(self, v_air_b):
-        fx = my = mz = 0.0
+        fx = mx = my = mz = 0.0
         current = 0.0
         speed_factor = thrust_factor(self.af, v_air_b[0])
+        self.motor_thrust = []
         for m, u in zip(self.af.motors, self.motor_cmd):
             t = m["thrust_max_n"] * m.get("efficiency", 1.0) * u * u * speed_factor
+            self.motor_thrust.append(t)
             fx += t
+            # reaction torque: a prop turning clockwise seen from behind (spin +1) rolls the airframe left
+            mx += -m.get("spin", 0) * m.get("torque_per_thrust_m", 0.0) * t
             my += m.get("z_m", 0.0) * t
             mz += -m["y_m"] * t
             current += m["current_max_a"] * u ** 3
-        return (fx, 0.0, 0.0), (0.0, my, mz), current
+        return (fx, 0.0, 0.0), (mx, my, mz), current
+
+    def _slipstream(self, v_air_b):
+        """Extra lift and drag of the wing sections in each propeller's slipstream (momentum theory)."""
+        k = self.af.slipstream.get("factor", 0.0)
+        if k <= 0.0:
+            return (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)
+        u, _, w = v_air_b
+        speed = max(0.0, u)
+        alpha = math.atan2(w, u) if vec.norm(v_air_b) > 0.5 else 0.0
+        cl, _ = wing_coefficients(self.af, alpha)
+        cd = self.af.slipstream.get("cd", 0.0)
+        fx = fz = mx = mz = 0.0
+        for m, t in zip(self.af.motors, self.motor_thrust):
+            span = m.get("blown_span_m", 0.0)
+            if span <= 0.0 or t <= 0.0:
+                continue
+            disc = math.pi * m["prop_diameter_m"] ** 2 / 4
+            far = math.sqrt(speed * speed + 2 * t / (RHO * disc))      # fully developed slipstream
+            v_wing = speed + k * (far - speed)                          # not yet fully accelerated at the wing
+            dq = 0.5 * RHO * (v_wing * v_wing - speed * speed)
+            area = span * self.af.chord
+            lift, drag = dq * area * cl, dq * area * cd
+            fx -= drag
+            fz -= lift
+            mx += -m["y_m"] * lift          # more lift on the left wing (y < 0) rolls right
+            mz += m["y_m"] * drag
+        return (fx, 0.0, fz), (mx, 0.0, mz)
 
     # ---- integration
     def step(self, dt, pwm):
@@ -167,8 +200,9 @@ class Aircraft:
         v_air_b = vec.earth_to_body(self.q, vec.sub(self.vel, self.wind))
         f_aero, m_aero, self.airspeed = self._aero(v_air_b)
         f_thr, m_thr, self.current = self._thrust(v_air_b)
-        force_b = vec.add(f_aero, f_thr)
-        moment_b = vec.add(m_aero, m_thr)
+        f_slip, m_slip = self._slipstream(v_air_b)
+        force_b = vec.add(vec.add(f_aero, f_thr), f_slip)
+        moment_b = vec.add(vec.add(m_aero, m_thr), m_slip)
 
         accel_e = vec.add(vec.scale(vec.body_to_earth(self.q, force_b), 1.0 / af.mass), (0.0, 0.0, GRAVITY))
 

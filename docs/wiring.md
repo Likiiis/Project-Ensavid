@@ -11,9 +11,9 @@ Oznaczenia padów FC: `VBAT`, `GND`, `5V`, `Vx` (BEC serw), `DA1/CL1`, `DA2/CL2`
 
 | # | Od | Do | Uwagi | Źródło |
 |---|---|---|---|---|
-| Z1 | Akumulator 3S, **+** | FC `VBAT` (wejście PDB, 9–30 V) | przekrój i złącze dobierz do prądu szczytowego, patrz sekcja 7 | Matek |
+| Z1 | Akumulator 3S, **+** | FC `VBAT` (wejście PDB, 9–30 V) | przekrój i złącze dobierz do prądu szczytowego, patrz sekcja 8 | Matek |
 | Z2 | Akumulator 3S, **−** | FC `GND` | | Matek |
-| Z3 | FC pad zasilania ESC nr 1 (**+**/**−**) | ESC #1 (silnik lewy) | cały prąd silników płynie przez czujnik płytki: patrz sekcja 7 | Matek, decyzja |
+| Z3 | FC pad zasilania ESC nr 1 (**+**/**−**) | ESC #1 (silnik lewy) | cały prąd silników płynie przez czujnik płytki: patrz sekcja 8 | Matek, decyzja |
 | Z4 | FC pad zasilania ESC nr 2 (**+**/**−**) | ESC #2 (silnik prawy) | j.w. | Matek, decyzja |
 | Z5 | FC `5V` (BEC 5 V, 2 A ciągłe) | GPS M10Q-5883 `5V`, pitot ASPD-4525 `5V`, odbiornik RP1 V2 `5V` | pady `5V` dostają zasilanie tylko z akumulatora, nie z USB | ArduPilot, Matek |
 | Z6 | FC `Vx` (BEC serw, 5 A ciągłe) | zasilanie obu serw JX PDI-6221MG (przewód czerwony) | serwa na **5 V**, czyli domyślne ustawienie `Vx`: zworek 6 V / 7,2 V nie ruszać | Matek, decyzja |
@@ -36,7 +36,7 @@ Oznaczenia padów FC: `VBAT`, `GND`, `5V`, `Vx` (BEC serw), `DA1/CL1`, `DA2/CL2`
 
 Złącza producenta: M10Q-5883 ma JST-GH-6P (`5V`, `RX`, `TX`, `CL`, `DA`, `G`), ASPD-4525 ma JST-GH-4P (`5V`, `SCL`, `SDA`, `GND`).
 Każde urządzenie ma własne pady: kompas sam na I2C2 (`DA2/CL2`), pitot na I2C1 (`DA1/CL1`), bez rozgałęźnika.
-Usterka przewodu GPS nie wyłącza pitota i odwrotnie. Pitot dzieli I2C1 z barometrem płytki (patrz sekcja 7).
+Usterka przewodu GPS nie wyłącza pitota i odwrotnie. Pitot dzieli I2C1 z barometrem płytki (patrz sekcja 8).
 Odbiornik jest na UART1, bo ma DMA na odbiorze: tryb MAVLink w ELRS pracuje z prędkością 460800 i ELRS zaleca port z DMA.
 To samo okablowanie służy obu trybom sterowania (`docs/control-modes.md`).
 
@@ -68,8 +68,8 @@ silniki (DShot) i serwa (PWM) się nie wykluczają. Masa serw: z szyny serw, wsp
 | M1 | ESC #1 (3 przewody fazowe) | A2212 #1 | lewa strona, ciągnący, wał do przodu | |
 | M2 | ESC #2 | A2212 #2 | prawa strona, ciągnący, wał do przodu | |
 
-Oba silniki muszą dawać **ciąg do przodu**. Zalecane śmigła przeciwbieżne: lewy i prawy silnik kręcą się w przeciwnych kierunkach
-(śmigło CW na jednym, CCW na drugim), wtedy momenty reakcyjne i efekty strumienia zaśmigłowego na ogonie się znoszą.
+Oba silniki muszą dawać **ciąg do przodu**. Śmigła przeciwbieżne w ustalonym układzie: patrząc od tyłu lewy przeciwnie do
+wskazówek zegara, prawy zgodnie (uzasadnienie w sekcji 7). Przy równym gazie momenty reakcyjne się wtedy znoszą.
 Kierunek obrotu zmienia się zamianą dowolnych dwóch faz albo bez lutowania: bit danego wyjścia w `SERVO_BLH_RVMASK`
 (komenda DShot do AM32: 1 = wyjście 1, 2 = wyjście 2). Śmigło musi pasować do kierunku obrotu (oznaczenie R/CCW na śmigle).
 
@@ -93,7 +93,28 @@ Kierunek obrotu zmienia się zamianą dowolnych dwóch faz albo bez lutowania: b
 - [ ] Wszystkie masy wspólne, żaden czerwony przewód BEC z ESC nie trafia do FC.
 - [ ] GPS/kompas strzałką do przodu (w ArduPilocie rotacja kompasu „None”, przy strzałce FC też do przodu).
 
-## 7. Uwagi i ryzyka
+## 7. Rozmieszczenie w płatowcu (model CAD `Drone_assembly_hullA_v2`)
+
+Wymiary z modelu: kadłub to rura Ø80 mm (w środku ok. 74 mm), skrzydło 900 × 180 mm z rurką węglową 16 mm na ok. 30 % cięciwy,
+silniki 152 mm od osi kadłuba na wysokości jego osi, ogon (stożek z usterzeniem H) na przegubie ok. 30 cm za skrzydłem.
+
+| Element | Gdzie | Dlaczego |
+|---|---|---|
+| FC, odbiornik | w kadłubie, przy skrzydle | krótko do padów ESC i do serwa w kadłubie |
+| ESC | w kadłubie przy FC (zalecane): przewody zasilania z padów krótkie, do silników idą 3 fazy (~17 cm, skręcone) przez skrzydło. Albo w gondolach silników: wtedy zasilanie ma ~20 cm, dodaj na wejściu każdego ESC kondensator low-ESR 220–470 µF / 25 V | długie przewody zasilania ESC dają szpilki napięcia przy DShot i szybkich zmianach gazu |
+| GPS z kompasem | na grzbiecie kadłuba nad skrzydłem albo tuż za nim, strzałką do przodu | ≥10 cm od serwa w kadłubie (tył kadłuba) i od przewodów zasilania silników |
+| antena RP1 | z dala od rurki węglowej dźwigara, najlepiej pionowo w tylnej części kadłuba | węgiel ekranuje 2,4 GHz; obudowa z tworzywa nie |
+| pitot | w czubku nosa, w osi kadłuba; rurki silikonowe do ASPD-4525, I²C (`DA1/CL1`) ~20 cm | nos jest w czystym powietrzu, śmigła są na skrzydłach |
+| przewód serwa ogona | przez przegub z luźną pętlą i odciążeniem, przedłużka ~40 cm skręcona | ogon się porusza; przy 1–2 A spadek na 0,4 m przewodu 26 AWG to ok. 0,2 V |
+
+**Kierunki obrotu silników (ważne dla sterowania).** Patrząc od tyłu: **lewy silnik przeciwnie do wskazówek zegara, prawy zgodnie**
+(prawy ze zwykłym śmigłem, lewy ze śmigłem odwrotnym „R”). Przy różnicy ciągu (lewy szybciej przy skręcie w prawo) moment
+reakcyjny śmigieł przechyla wtedy samolot w tę samą stronę, w którą skręca. Przy odwrotnych kierunkach działałby przeciwko.
+Ustawia się to w AM32 albo bitami `SERVO_BLH_RVMASK` (1 = wyjście 1, 2 = wyjście 2); sprawdź `ensavid groundtest` i patrząc na śmigła.
+
+Śmigła maksymalnie 8" (od osi silnika do burty kadłuba jest 112 mm). Symulacja liczy z 8" (`sim/airframe.json`).
+
+## 8. Uwagi i ryzyka
 
 - **Prąd przez płytkę.** Oba ESC są zasilane z padów płytki, więc cały prąd silników płynie przez jej czujnik, który ma wg Matek
   **60 A ciągłe, 104 A szczyt**. Dwa A2212 1400KV na 3S biorą typowo po 10–20 A przy pełnym gazie (zależy od śmigła), czyli razem

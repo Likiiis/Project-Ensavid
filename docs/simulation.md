@@ -78,8 +78,8 @@ Parametry: `params/baseline.param` + profil + `sim/sitl.param` (tylko różnice 
 
 ## Model płatowca: `sim/airframe.json`
 
-Wszystkie liczby to **szacunki** (pole `_estimates`), dobrane dla samolotu ok. 1,9 kg i 1,6 m rozpiętości. Po zbudowaniu płatowca podmień je
-na zmierzone. Najważniejsze, w kolejności wpływu na wynik:
+Geometria pochodzi z modelu CAD (`_source`), współczynniki aerodynamiczne i masa to **szacunki** (pole `_estimates`).
+Po zbudowaniu i zważeniu płatowca podmień je na zmierzone. Najważniejsze, w kolejności wpływu na wynik:
 
 | Parametr | Znaczenie | Jak zdobyć |
 |---|---|---|
@@ -107,25 +107,28 @@ Co z nich wynika, liczone tymi samymi wzorami, którymi lata symulacja:
 ```
 python -m ensavid.sim.aero      # biegunowa, przeciągnięcie, doskonałość, trym, tabela lotu poziomego, kontrola AIRSPEED_*
 ```
-Na obecnych szacunkach (1,86 kg, 0,40 m², 2 × 7 N):
+Na geometrii z modelu CAD (`Drone_assembly_hullA_v2`: skrzydło 0,9 × 0,18 m, NACA 0015, bez wzniosu, silniki ±152 mm)
+i założonej masie 1,4 kg (wydruki z LW-PLA; z PLA wyszłoby ok. 2,3 kg):
 
 | Wielkość | Wartość |
 |---|---|
-| obciążenie powierzchni, wydłużenie | 46 g/dm², 6,4 |
-| CLmax / prędkość przeciągnięcia | 1,25 przy 12°, **7,7 m/s** |
-| najlepsza doskonałość | 9,4 przy 9,4 m/s; minimalne opadanie 0,9 m/s przy 8,1 m/s |
-| trym przy ogonie w neutrum | 12,6 m/s, zapas stateczności ok. 12 % cięciwy |
-| ciąg statyczny / ciężar | 14 N / 18,2 N = 0,77 |
-| lot poziomy | 12 m/s przy 55 % gazu (ok. 5 A), 16 m/s przy 79 % (15 A), **maks. ok. 18 m/s** |
-| wznoszenie na pełnym gazie | ok. 3,5 m/s przy 10–12 m/s |
+| obciążenie powierzchni, wydłużenie | 86 g/dm², 5,0 |
+| CLmax / prędkość przeciągnięcia | 0,93, **12,2 m/s** |
+| najlepsza doskonałość | 8,8 przy 14,2 m/s; minimalne opadanie 1,5 m/s przy 12,8 m/s |
+| trym przy ogonie w neutrum | 16,2 m/s, zapas stateczności ok. 10 % cięciwy (zakłada wyważony samolot) |
+| ciąg statyczny / ciężar | 14 N / 13,7 N = 1,02 (śmigła 8") |
+| lot poziomy | 15 m/s przy 57 % gazu (ok. 5 A), 17 m/s przy 68 % (9 A), **maks. ok. 19,8 m/s** |
+| wznoszenie na pełnym gazie | ok. 3,6 m/s przy 15 m/s |
 
-Tabelę sprawdza lot w samym modelu (stały gaz, wysokość trzymana sterem): 55 % → 12,0 m/s, 65 % → 14,1 m/s, 79 % → 16,0 m/s.
+Tabelę sprawdza lot w samym modelu (stały gaz, wysokość trzymana sterem): 57 % → 15,0 m/s, 68 % → 17,1 m/s, 87 % → 19,0 m/s.
 
-Wnioski dla ArduPlane (do ustawienia po pierwszych lotach, `docs/bring-up.md` sekcja 5; baseline ich nie ustawia):
-- `AIRSPEED_MAX` domyślnie 22 m/s, a model lata poziomo najwyżej ok. 18 m/s: w trybach z automatycznym gazem TECS żądałby
-  prędkości nieosiągalnej. Po zmierzeniu ustaw nieco poniżej prędkości przy `THR_MAX`.
-- `AIRSPEED_MIN` domyślnie 9 m/s to tylko 1,17 × przeciągnięcie modelu; bezpieczniej ok. 10 m/s (≥ 1,2–1,3 × Vs).
-- `TRIM_THROTTLE` domyślnie 45 %, model potrzebuje ok. 55 % na 12 m/s (`AIRSPEED_CRUISE`).
+Przechył: skrzydło nie ma wzniosu, więc ślizg prawie nie przechyla samolotu (`cl_beta` ≈ 0). Przechył dają w modelu:
+strumień śmigła nadmuchujący skrzydło za silnikiem (więcej gazu po jednej stronie = więcej siły nośnej po tej stronie),
+moment reakcyjny przeciwbieżnych śmigieł oraz prędkość kątowa odchylania (`cl_r`: w skręcie zewnętrzne skrzydło leci szybciej).
+Dlatego kierunki obrotu silników są ustalone (`docs/wiring.md`, sekcja 7), a różnica ciągu działa w tym samolocie jak lotki.
+
+Wnioski dla ArduPlane: domyślne prędkości nie pasują. `AIRSPEED_MIN` 9 m/s jest poniżej przeciągnięcia, `AIRSPEED_CRUISE`
+12 m/s nie da się utrzymać w locie poziomym, `AIRSPEED_MAX` 22 m/s jest nieosiągalne. Użyteczny zakres prędkości to ok. 15–19 m/s.
 
 Skąd prawdziwe liczby: geometria (rozpiętość, cięciwy, profil, wznios, ogon, środek ciężkości) → XFLR5 lub AVL daje
 pochodne stateczności i biegunową; waga ciągu z wattomierzem daje `thrust_max_n`, `current_max_a` i prędkość skoku śmigła
@@ -165,6 +168,7 @@ tools/check.sh --sitl   # wszystko naraz (nie ma CI na GitHubie, uruchamiaj prze
 
 ## Ograniczenia modelu
 
-Prosta aerodynamika (współczynniki liniowe + przeciągnięcie), bez momentu reakcyjnego śmigieł, bez efektu przypowierzchniowego,
-płaski pas startowy, stała gęstość powietrza. Wyniki są jakościowe: służą do sprawdzenia konfiguracji, trybów i failsafe'ów
+Prosta aerodynamika (współczynniki liniowe + przeciągnięcie). Strumień śmigła i moment reakcyjny liczone uproszczoną teorią pędu
+(bez zawirowania strumienia i bez jego wpływu na ogon), bez efektu przypowierzchniowego, płaski pas startowy (model startuje
+z kół, choć płatowiec ich nie ma), stała gęstość powietrza. Wyniki są jakościowe: służą do sprawdzenia konfiguracji, trybów i failsafe'ów
 oraz do wychwycenia błędów, nie zastępują testów na ziemi ani ostrożnego pierwszego lotu.

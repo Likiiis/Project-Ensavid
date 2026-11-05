@@ -18,7 +18,7 @@ def run(ac, pwm, seconds, dt=0.02):
 
 def airborne():
     ac = Aircraft(AF)
-    run(ac, [2000] * 2 + [0] * 2 + [1500, 1500] + [0] * 10, 6)
+    run(ac, [2000] * 2 + [0] * 2 + [1500, 1500] + [0] * 10, 8)
     assert not ac.on_ground
     return ac
 
@@ -80,3 +80,22 @@ def test_hand_tilt_rotates_with_gyro_rates_and_releases():
     assert ac.hand_tilt is None and abs(vec.q_to_euler(ac.q)[0]) < 1e-3
     run(ac, [2000] * 2 + [0] * 2 + [1500, 1500] + [0] * 10, 6)    # can still take off afterwards
     assert not ac.on_ground
+
+
+def test_left_motor_faster_rolls_right_through_slipstream_and_torque():
+    ac = airborne()
+    r0, _, y0 = vec.q_to_euler(ac.q)
+    run(ac, [1850, 1450, 0, 0, 1500, 1500] + [0] * 10, 1.0)
+    r1, _, y1 = vec.q_to_euler(ac.q)
+    assert r1 - r0 > math.radians(5)        # more lift behind the left prop, reaction torque of the CCW left prop
+    assert y1 - y0 > math.radians(3)
+
+
+def test_prop_reaction_torque_direction():
+    import copy
+    cfg = copy.deepcopy(AF)
+    cfg.motors = [dict(AF.motors[0], y_m=0.0, spin=1)]      # one centred prop turning clockwise seen from behind
+    ac = Aircraft(cfg)
+    ac.motor_cmd = [0.8]
+    _, moment, _ = ac._thrust((0.0, 0.0, 0.0))
+    assert moment[0] < 0                                    # the airframe rolls left, against the prop

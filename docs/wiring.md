@@ -29,17 +29,19 @@ Oznaczenia padów FC: `VBAT`, `GND`, `5V`, `Vx` (BEC serw), `DA1/CL1`, `DA2/CL2`
 | S2 | M10Q-5883 `RX` | `T3` | UART3 TX FC | `GPS1_TYPE=1` (auto) | Matek |
 | S3 | M10Q-5883 `DA` | `DA2` | I²C SDA, kompas QMC5883L | kompas wykrywa się sam, `COMPASS_ORIENT=0` | Matek |
 | S4 | M10Q-5883 `CL` | `CL2` | I²C SCL, kompas QMC5883L | | Matek |
-| S5 | ASPD-4525 `SDA` | `DA2` | I²C SDA, pitot MS4525 | `ARSPD_TYPE=1`, `ARSPD_USE=1` | Matek |
-| S6 | ASPD-4525 `SCL` | `CL2` | I²C SCL, pitot MS4525 | domyślnie `ARSPD_BUS=1` (czyli I2C2) | Matek, ArduPilot |
+| S5 | ASPD-4525 `SDA` | `DA1` | I²C1 SDA, pitot MS4525 | `ARSPD_TYPE=1`, `ARSPD_USE=1` | Matek, decyzja |
+| S6 | ASPD-4525 `SCL` | `CL1` | I²C1 SCL, pitot MS4525 | `ARSPD_BUS=0` (I2C1; domyślne 1 to I2C2) | hwdef, decyzja |
 | S7 | RP1 V2 `TX` | `R1` | odbiornik → FC (CRSF albo MAVLink) | zależnie od profilu: `SERIAL1_PROTOCOL=23` (pilot) lub `=2` (laptop) | ELRS |
 | S8 | RP1 V2 `RX` | `T1` | FC → odbiornik (telemetria) | | ELRS |
 
 Złącza producenta: M10Q-5883 ma JST-GH-6P (`5V`, `RX`, `TX`, `CL`, `DA`, `G`), ASPD-4525 ma JST-GH-4P (`5V`, `SCL`, `SDA`, `GND`).
-Kompas i pitot dzielą jedną magistralę I2C2, więc potrzebny jest rozgałęźnik albo wspólny punkt lutowniczy.
+Każde urządzenie ma własne pady: kompas sam na I2C2 (`DA2/CL2`), pitot na I2C1 (`DA1/CL1`), bez rozgałęźnika.
+Usterka przewodu GPS nie wyłącza pitota i odwrotnie. Pitot dzieli I2C1 z barometrem płytki (patrz sekcja 7).
 Odbiornik jest na UART1, bo ma DMA na odbiorze: tryb MAVLink w ELRS pracuje z prędkością 460800 i ELRS zaleca port z DMA.
 To samo okablowanie służy obu trybom sterowania (`docs/control-modes.md`).
 
-Adresy na magistrali: kompas QMC5883L `0x0D`, pitot MS4525 `0x28`, barometr na płytce `0x76` (na I2C1). Żadne się nie kolidują.
+Adresy: I2C2 – kompas QMC5883L `0x0D`; I2C1 – barometr na płytce `0x76` i pitot MS4525 `0x28`. Żadne się nie kolidują.
+Numer magistrali w ArduPilocie wynika z `I2C_ORDER I2C1 I2C2` w hwdef: bus 0 = I2C1 (`DA1/CL1`), bus 1 = I2C2 (`DA2/CL2`).
 
 ### 2.2 Wyjścia: regulatory i serwa
 
@@ -81,7 +83,7 @@ Kierunek obrotu zmienia się zamianą dowolnych dwóch faz albo bez lutowania: b
 ## 5. Piny wolne
 
 `R4/T4` (UART4, domyślnie GPS2), `R5/T5` (UART5), `R6/T6` (UART6, w baseline wyłączony), `R2`/`SBUS` (wejście RC SBUS/PPM, w baseline nieużywane, bo odbiornik jest na UART1),
-`S3`, `S4` (wyjścia 3–4, grupa timerów 3/4), `S7`, `S8`, `S9` (pad), `LED` (wyjście 10), `BUZ` (buzzer), pad RSSI, `DA1/CL1` (I²C1 z barometrem na płytce), `3V3` (BEC 3,3 V, 500 mA).
+`S3`, `S4` (wyjścia 3–4, grupa timerów 3/4), `S7`, `S8`, `S9` (pad), `LED` (wyjście 10), `BUZ` (buzzer), pad RSSI, `3V3` (BEC 3,3 V, 500 mA).
 
 ## 6. Ostatnia kontrola przed pierwszym zasileniem
 
@@ -99,5 +101,8 @@ Kierunek obrotu zmienia się zamianą dowolnych dwóch faz albo bez lutowania: b
   Plus: odczyt prądu i mAh z FC obejmuje cały napęd.
 - **Kompas blisko mocy.** Producent zaleca ≥10 cm od przewodów zasilających, ESC, silników i żelaza. Przy silnikach na skrzydłach i przewodach mocy w kadłubie montuj moduł GPS daleko od okablowania mocy.
 - **BEC serw.** `Vx` daje do 5 A ciągłych przy 5 V. Prąd chwilowy dwóch JX-ów 20 kg pod obciążeniem sprawdź w karcie producenta.
-- **I²C.** Dwa urządzenia na jednej magistrali: jeśli pitot się nie wykrywa, ustaw `ARSPD_BUS=0`. Przewody I²C trzymaj krótkie i z dala od przewodów mocy.
+- **I²C.** Pitot jest na tej samej magistrali co barometr płytki: zwarcie albo silne zakłócenia na przewodzie pitota mogą wyłączyć
+  też barometr (wysokość). Przewód pitota prowadź krótko i z dala od przewodów mocy. Jeśli pitot się nie wykrywa
+  (PreArm o airspeed), sprawdź lutowanie `DA1/CL1`, potem spróbuj `ARSPD_BUS=1` i restart: ArduPilot ostrzega, że numer
+  magistrali nie zawsze odpowiada opisowi padów.
 - **Zasilanie z USB.** Pady `5V` nie dostają zasilania z USB, więc GPS, pitot i odbiornik działają dopiero po podłączeniu akumulatora (z ArduPilota).

@@ -63,13 +63,24 @@ kierunkach), żeby momenty reakcyjne się znosiły; szczegóły w `docs/wiring.m
   Drążek **roll musi trafiać na CH4** (`RCMAP_YAW`), robi to miks w nadajniku; drążek yaw jest wtedy ignorowany.
 - `RUDD_DT_GAIN` (domyślnie 20 % w baseline): różnica ciągu lewy/prawy proporcjonalna do wychylenia steru,
   przy pełnym wychyleniu ±(0,5 × gain) gazu. To jedyny natywny różnicowy ciąg w ArduPlane i działa tylko od steru.
-- Fizyka: różnica ciągu lewy/prawy daje moment **yaw**, nie roll. Przechył powstaje wtórnie ze sprzężenia? DO PRZEGADANIA/ROZPISANIA
-  yaw–roll - Bez tego sprzężenia samolot będzie się ślizgał,
+- Fizyka: różnica ciągu lewy/prawy i ogon w osi yaw dają moment **yaw**, nie roll. Przechył powstaje wtórnie:
+  odchylenie nosa daje ślizg (wiatr od boku), a ślizg przez **wznios skrzydła** (współczynnik `cl_beta`) daje przechył
+  w stronę skrętu. Dochodzi do tego mniejszy efekt: szybsze skrzydło zewnętrzne w skręcie ma więcej nośności (`cl_r`).
+  Bez wzniosu samolot tylko by się ślizgał płasko i FBWA nie utrzymałby przechyłu. Tak samo działa to w modelu symulacji
+  (`docs/simulation.md`, „Charakterystyki aerodynamiczne”): przy szacunkowym `cl_beta` FBWA trzyma przechył do 30°.
+  Wniosek dla płatowca: skrzydło musi mieć wyraźny wznios (typowo 5–10° na stronę w modelach bez lotek), a ogon
+  wystarczająco dużą powierzchnię pionową. Ile dokładnie, policzy AVL z prawdziwej geometrii.
 - Pitch: oś pitch ogona jako `Elevator`
 
 ## Zasilanie i pomiar
-- Pomiar prądu: ADC `PC1`, pin `11`. Wg strony ArduPilota `BATT_AMP_PERVLT` **trzeba zmienić** względem domyślnego 31.7, patrz dokuemnt before first flight - TODO 
-- Serwa JX PDI-6221MG: Check na stall current
+- Pomiar prądu: ADC `PC1`, pin `11`. Strona ArduPilota pisze, że `BATT_AMP_PERVLT` trzeba ustawić ręcznie. Baseline ustawia
+  go jawnie na 31,7 (skala czujnika wg Matek, to samo co `HAL_BATT_CURR_SCALE` w hwdef 4.7.1), więc po wgraniu baseline
+  wartość jest właściwa. Mimo to skalibruj go pomiarem pod obciążeniem (`docs/bring-up.md` sekcja 3), bo od niego zależy
+  failsafe baterii z kompensacją spadku napięcia.
+- Serwa JX PDI-6221MG: producent nie podaje prądu blokady. Sklep podaje ok. 0,75 A pod obciążeniem przy 4,8 V
+  i 0,95 A przy 6 V; serwa 20 kg tej klasy przy blokadzie biorą zwykle 2–3 A. Dwa zablokowane naraz mogą więc zbliżyć się
+  do 5 A ciągłych BEC `Vx`. Zmierz: zasilacz laboratoryjny 5 V, serwo zablokowane na krótko o ogranicznik. Unikaj
+  ciągłego dociskania ogona do mechanicznego ogranicznika (ustaw `SERVO5/6_MIN/MAX` tak, żeby serwo nie pracowało na oporze).
 - RSSI / analogowy airspeed: `PC5`, pin `15` (nieużywane, pitot jest cyfrowy po I2C).
 
 ## Funkcje wycięte z buildu `MatekF405-Wing` (4.7.1)

@@ -4,8 +4,9 @@
 # Load order: baseline.param, then exactly one profile from params/profiles/ (pilot or laptop control).
 # Battery: 3S LiPo (thresholds below). Pack capacity is pack-specific: set BATT_CAPACITY (mAh) separately.
 # Only values that are hardware-specific, safety-relevant, or pinned on purpose are listed;
-# everything else stays at firmware default. Airframe-specific tuning is NOT part of the
-# baseline (see docs/bring-up.md). Validate with: python3 tools/check_params.py
+# everything else stays at firmware default. Flight tuning is done in the air (AUTOTUNE, see docs/bring-up.md);
+# the only airframe-specific values here are the starting points at the end of this file, worked out in SITL
+# on the model of the CAD airframe because the firmware defaults do not suit it. Validate with: python3 tools/check_params.py
 #
 # Airframe: no ailerons. Pitch and yaw come from a tail rotated on two axes by two servos
 # (S5 = pitch axis, S6 = yaw axis). Roll is flown through yaw (RUDDER_ONLY) and supported by
@@ -111,6 +112,25 @@ AHRS_ORIENTATION,0
 # --- Conservative first-flight limits
 ROLL_LIMIT_DEG,30
 RTL_ALTITUDE,60
+
+# --- Starting values for this airframe (SITL on the CAD model, 1.4 kg assumed; see docs/simulation.md)
+# 0.9 x 0.18 m wing: stall ~12.2 m/s, fastest level flight ~19.8 m/s on 8 in props. The defaults
+# (9 / 12 / 22 m/s) fly below the stall. Re-check with `python -m ensavid.sim.aero` once the aircraft is
+# weighed: the stall speed grows with the square root of the mass.
+AIRSPEED_MIN,15
+AIRSPEED_CRUISE,16
+AIRSPEED_MAX,19
+TRIM_THROTTLE,60
+# Roll is flown through yaw and differential thrust, much weaker than ailerons: with the default rate
+# gains the model misses the demanded bank by 17-30 deg RMS in an AUTO mission. AUTOTUNE in SITL gave
+# FF 1.50 / P 2.05 / I 1.50 / D 0.061 (5.3 deg RMS), P and I far above the documented ranges. These values
+# stay inside the ranges and leave room in case the real aircraft rolls harder than the model:
+# 6.5 deg RMS in SITL, step to 30 deg without overshoot. Run AUTOTUNE in flight and replace them.
+RLL_RATE_FF,1.0
+RLL_RATE_P,0.35
+RLL_RATE_I,0.6
+RLL_RATE_D,0.03
+RLL2SRV_RMAX,75
 
 # --- Logging (SD card)
 LOG_BACKEND_TYPE,1

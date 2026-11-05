@@ -29,8 +29,10 @@ Wynik: `.cache/firmware-out/`
 | `0001-plane-roll-dt-gain.patch` | nowy parametr `ROLL_DT_GAIN` (0–100 %): wyjście regulatora przechyłu dokładane do rozdziału gazu lewy/prawy, niezależnie od `RUDD_DT_GAIN` (który idzie tylko od steru) | 0, czyli bez zmiany zachowania |
 | `0002-waf-gcc16-warnings.patch` | tylko system budowania: na GCC 16.2+ (np. Fedora 44) trzy znane fałszywe ostrzeżenia (`maybe-uninitialized`, `format-truncation`, `array-bounds`) zostają ostrzeżeniami, jak w 4.7.1 dla GCC 14.0–16.1; bez tego build SITL staje na `AC_PID.cpp` | kod wynikowy bez zmian; build płytki (gcc-arm 10) nie jest dotknięty |
 
-`ROLL_DT_GAIN` pozwala stroić udział silników w skręcie osobno od ogona. Fizycznie różnica ciągu nadal daje moment yaw,
-a przechył powstaje przez wznios (patrz `docs/hardware.md`), więc to strojenie, a nie nowe źródło przechyłu.
+`ROLL_DT_GAIN` pozwala stroić udział silników w skręcie osobno od ogona. Różnica ciągu daje moment yaw, a na tym płatowcu
+(skrzydło bez wzniosu, silniki tuż przed skrzydłem) także przechył: przez strumień śmigła na skrzydle i moment reakcyjny śmigieł.
+W SITL na modelu z CAD poprawia śledzenie przechyłu z 6,1° do 5,3° RMS przy dostrojonych wzmocnieniach, czyli niewiele:
+do pierwszych lotów wystarcza oficjalne 4.7.1 (`docs/simulation.md`).
 Działa tylko na własnym firmware. Parametru nie ma w plikach `params/`, bo `tools/check_params.py` sprawdza je względem
 oficjalnej wersji 4.7.1; ustaw go ręcznie po wgraniu własnego firmware (zacznij od 0, zwiększaj w locie FBWA).
 Sprawdzony testem `pytest -m sitl -k roll_dt`.

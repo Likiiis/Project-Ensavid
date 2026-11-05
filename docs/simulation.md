@@ -128,7 +128,11 @@ moment reakcyjny przeciwbieżnych śmigieł oraz prędkość kątowa odchylania 
 Dlatego kierunki obrotu silników są ustalone (`docs/wiring.md`, sekcja 7), a różnica ciągu działa w tym samolocie jak lotki.
 
 Wnioski dla ArduPlane: domyślne prędkości nie pasują. `AIRSPEED_MIN` 9 m/s jest poniżej przeciągnięcia, `AIRSPEED_CRUISE`
-12 m/s nie da się utrzymać w locie poziomym, `AIRSPEED_MAX` 22 m/s jest nieosiągalne. Użyteczny zakres prędkości to ok. 15–19 m/s.
+12 m/s nie da się utrzymać w locie poziomym, `AIRSPEED_MAX` 22 m/s jest nieosiągalne. Użyteczny zakres prędkości to ok. 15–19 m/s,
+więc baseline ustawia 15 / 16 / 19 m/s i `TRIM_THROTTLE` 60 %. Raport nadal ostrzega, że `AIRSPEED_MAX` jest mniej niż 1,5 × `AIRSPEED_MIN`:
+zakres prędkości tego płatowca jest po prostu wąski (małe skrzydło, śmigła do 8"), co ogranicza zapas TECS na trzymanie wysokości.
+**Masa decyduje o wszystkim**: przeciągnięcie rośnie z pierwiastkiem masy, przy ok. 2,3 kg (wydruki z PLA) byłoby ok. 15,6 m/s
+i zakresu prędkości praktycznie by nie było. Po zważeniu wpisz masę do `sim/airframe.json` i uruchom raport ponownie.
 
 Skąd prawdziwe liczby: geometria (rozpiętość, cięciwy, profil, wznios, ogon, środek ciężkości) → XFLR5 lub AVL daje
 pochodne stateczności i biegunową; waga ciągu z wattomierzem daje `thrust_max_n`, `current_max_a` i prędkość skoku śmigła
@@ -155,6 +159,18 @@ tools/check.sh --sitl   # wszystko naraz (nie ma CI na GitHubie, uruchamiaj prze
 ## Co symulacja już wykazała
 
 - Przechył przez ogon i różnicę ciągu działa w modelu: FBWA trzyma zadany przechył do `ROLL_LIMIT_DEG` (30°), RTL wraca nad start.
+- **Strojenie przechyłu na płatowcu z CAD** (misja AUTO, błąd przechyłu RMS względem zadanego):
+
+  | Ustawienia | błąd RMS | uwagi |
+  |---|---|---|
+  | domyślne ArduPlane | 17° | przelot 12 m/s: samolot leci na granicy przeciągnięcia (min. 9,7 m/s), gaz ~90 % |
+  | prędkości 15/16/19 m/s, domyślne wzmocnienia | 30° | przechył narasta powoli (12–14°/s) i przestrzeliwuje do 38–44° |
+  | + `ROLL_DT_GAIN=40` (własny firmware) | 17° | |
+  | wzmocnienia z AUTOTUNE w SITL (FF 1,5, P 2,05, I 1,5) | 5,3° (6,1° bez `ROLL_DT_GAIN`) | P i I daleko poza zakresem z dokumentacji |
+  | **baseline: FF 1,0, P 0,35, I 0,6, D 0,03** | **6,5°** | skok do 30° w ok. 2 s bez przestrzału |
+
+  Domyślne wzmocnienia są dobrane pod lotki; tutaj przechył robią ster kierunku i różnica ciągu, które działają dużo słabiej
+  i z opóźnieniem. Własny firmware (`ROLL_DT_GAIN`) poprawia wynik tylko trochę, więc do pierwszych lotów wystarcza oficjalny 4.7.1.
 - W profilu laptop **utrata samego laptopa nie wywołuje failsafe'u**. Utrata łącza ELRS: 9 s na ostatnich drążkach, ok. 1 s MANUAL na zerowym gazie, potem RTL.
   Szczegóły i odrzucona próba poprawki: `docs/control-modes.md`.
 - **Failsafe baterii, wprowadzone do baseline: `BATT_FS_VOLTSRC=1`.** Przy pakiecie naładowanym w połowie (11,45 V spoczynkowo)

@@ -89,6 +89,49 @@ na zmierzone. Najważniejsze, w kolejności wpływu na wynik:
 | `mass_kg`, `inertia_kgm2` | masa i bezwładność | waga; bezwładność z CAD lub wahadła |
 | `wing`, `aero.cl*`, `cd0`, `cm*` | aerodynamika skrzydła i stateczność podłużna | XFLR5/AVL, środek ciężkości |
 
+## Charakterystyki aerodynamiczne
+
+Model aerodynamiczny to klasyczne pochodne stateczności (jak w AVL), wszystkie bezwymiarowe, odniesione do powierzchni,
+rozpiętości i cięciwy skrzydła:
+
+| Grupa | Współczynniki w `aero` | Co opisują |
+|---|---|---|
+| siła nośna | `cl0`, `cl_alpha`, `alpha_stall_rad`, `stall_sharpness` | liniowo do przeciągnięcia (ok. 15°), potem płynne przejście w płaską płytę |
+| opór | `cd0` + indukowany z wydłużenia i `wing.oswald` + opór za przeciągnięciem | biegunowa |
+| pochylenie | `cm0`, `cm_alpha` (stateczność), `cm_q` (tłumienie), `cm_de` (ogon w osi pitch) | trym i stateczność podłużna |
+| odchylenie | `cn_beta` (stateczność kierunkowa), `cn_r` (tłumienie), `cn_p`, `cn_dr` (ogon w osi yaw) | jak skręca ogon |
+| przechylenie | `cl_beta` (wznios), `cl_p` (tłumienie), `cl_r`, `cl_dr` | jedyna droga do przechyłu bez lotek |
+| siła boczna | `cy_beta`, `cy_dr` | ślizg |
+
+Co z nich wynika, liczone tymi samymi wzorami, którymi lata symulacja:
+```
+python -m ensavid.sim.aero      # biegunowa, przeciągnięcie, doskonałość, trym, tabela lotu poziomego, kontrola AIRSPEED_*
+```
+Na obecnych szacunkach (1,86 kg, 0,40 m², 2 × 7 N):
+
+| Wielkość | Wartość |
+|---|---|
+| obciążenie powierzchni, wydłużenie | 46 g/dm², 6,4 |
+| CLmax / prędkość przeciągnięcia | 1,25 przy 12°, **7,7 m/s** |
+| najlepsza doskonałość | 9,4 przy 9,4 m/s; minimalne opadanie 0,9 m/s przy 8,1 m/s |
+| trym przy ogonie w neutrum | 12,6 m/s, zapas stateczności ok. 12 % cięciwy |
+| ciąg statyczny / ciężar | 14 N / 18,2 N = 0,77 |
+| lot poziomy | 12 m/s przy 55 % gazu (ok. 5 A), 16 m/s przy 79 % (15 A), **maks. ok. 18 m/s** |
+| wznoszenie na pełnym gazie | ok. 3,5 m/s przy 10–12 m/s |
+
+Tabelę sprawdza lot w samym modelu (stały gaz, wysokość trzymana sterem): 55 % → 12,0 m/s, 65 % → 14,1 m/s, 79 % → 16,0 m/s.
+
+Wnioski dla ArduPlane (do ustawienia po pierwszych lotach, `docs/bring-up.md` sekcja 5; baseline ich nie ustawia):
+- `AIRSPEED_MAX` domyślnie 22 m/s, a model lata poziomo najwyżej ok. 18 m/s: w trybach z automatycznym gazem TECS żądałby
+  prędkości nieosiągalnej. Po zmierzeniu ustaw nieco poniżej prędkości przy `THR_MAX`.
+- `AIRSPEED_MIN` domyślnie 9 m/s to tylko 1,17 × przeciągnięcie modelu; bezpieczniej ok. 10 m/s (≥ 1,2–1,3 × Vs).
+- `TRIM_THROTTLE` domyślnie 45 %, model potrzebuje ok. 55 % na 12 m/s (`AIRSPEED_CRUISE`).
+
+Skąd prawdziwe liczby: geometria (rozpiętość, cięciwy, profil, wznios, ogon, środek ciężkości) → XFLR5 lub AVL daje
+pochodne stateczności i biegunową; waga ciągu z wattomierzem daje `thrust_max_n`, `current_max_a` i prędkość skoku śmigła
+(`prop_pitch_speed_ms`, ok. skok × obroty pod obciążeniem). Po podmianie liczb w `sim/airframe.json` uruchom ponownie
+`python -m ensavid.sim.aero` i `tools/check.sh --sitl`.
+
 ## Testy
 
 ```

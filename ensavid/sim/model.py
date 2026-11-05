@@ -38,6 +38,24 @@ class Airframe:
             return cls(json.load(f))
 
 
+def wing_coefficients(af, alpha):
+    """Lift and drag coefficient at angle of attack alpha (rad): linear lift blended into a flat plate past the stall."""
+    a = af.aero
+    cl_lin = a["cl0"] + a["cl_alpha"] * alpha
+    m, a0 = a["stall_sharpness"], a["alpha_stall_rad"]
+    e1, e2 = math.exp(-m * (alpha - a0)), math.exp(m * (alpha + a0))
+    sigma = (1 + e1 + e2) / ((1 + e1) * (1 + e2))
+    cl_plate = 2 * math.copysign(1.0, alpha) * math.sin(alpha) ** 2 * math.cos(alpha)
+    cl = (1 - sigma) * cl_lin + sigma * cl_plate
+    cd = a["cd0"] + af.k_induced * cl_lin ** 2 + sigma * 1.2 * math.sin(alpha) ** 2
+    return cl, cd
+
+
+def thrust_factor(af, airspeed):
+    """Fraction of the static thrust left at this forward airspeed (zero at the propeller pitch speed)."""
+    return max(0.0, 1.0 - max(0.0, airspeed) / af.prop_pitch_speed)
+
+
 def _servo_norm(pwm):
     if not pwm:
         return 0.0
@@ -98,13 +116,7 @@ class Aircraft:
         p, q, r = self.omega
         ph, qh, rh = p * af.span / (2 * speed), q * af.chord / (2 * speed), r * af.span / (2 * speed)
 
-        cl_lin = a["cl0"] + a["cl_alpha"] * alpha
-        m, a0 = a["stall_sharpness"], a["alpha_stall_rad"]
-        e1, e2 = math.exp(-m * (alpha - a0)), math.exp(m * (alpha + a0))
-        sigma = (1 + e1 + e2) / ((1 + e1) * (1 + e2))
-        cl_plate = 2 * math.copysign(1.0, alpha) * math.sin(alpha) ** 2 * math.cos(alpha)
-        cl = (1 - sigma) * cl_lin + sigma * cl_plate
-        cd = a["cd0"] + af.k_induced * cl_lin ** 2 + sigma * 1.2 * math.sin(alpha) ** 2
+        cl, cd = wing_coefficients(af, alpha)
         cy = a["cy_beta"] * beta + a["cy_dr"] * self.rudder
         c_roll = a["cl_beta"] * beta + a["cl_p"] * ph + a["cl_r"] * rh + a["cl_dr"] * self.rudder
         c_pitch = a["cm0"] + a["cm_alpha"] * alpha + a["cm_q"] * qh + a["cm_de"] * self.elevator
@@ -120,7 +132,7 @@ class Aircraft:
     def _thrust(self, v_air_b):
         fx = my = mz = 0.0
         current = 0.0
-        speed_factor = max(0.0, 1.0 - max(0.0, v_air_b[0]) / self.af.prop_pitch_speed)
+        speed_factor = thrust_factor(self.af, v_air_b[0])
         for m, u in zip(self.af.motors, self.motor_cmd):
             t = m["thrust_max_n"] * m.get("efficiency", 1.0) * u * u * speed_factor
             fx += t

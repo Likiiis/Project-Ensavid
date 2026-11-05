@@ -21,6 +21,7 @@ tools/doctor.sh                  # gdy coś nie działa: co brakuje i jak napraw
 tools/check.sh --sitl            # wszystkie sprawdzenia: parametry, testy, loty w symulacji (przed każdym pushem)
 sim/run_sitl.sh pilot            # symulacja do ręcznej zabawy
 python -m ensavid.sim.joystick   # (drugi terminal) latanie w symulacji Pocketem podłączonym przez USB jako joystick
+python -m ensavid.sim.aero       # charakterystyki aerodynamiczne modelu: przeciągnięcie, doskonałość, prędkości, gaz
 ```
 
 ## Set-up

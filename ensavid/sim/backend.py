@@ -111,9 +111,14 @@ def main(argv=None):
     ap.add_argument("--wind", type=float, nargs=3, metavar=("N", "E", "D"), help="steady wind, m/s (direction the air moves)")
     ap.add_argument("--turbulence", type=float, default=0.0, help="gust standard deviation per axis, m/s")
     ap.add_argument("--seed", type=int, default=1, help="random seed for the turbulence")
+    ap.add_argument("--ground", choices=("runway", "contacts"), help="override airframe.json: wheels on a runway, "
+                    "or standing on the tail (contact points)")
     ap.add_argument("--no-rc", action="store_true", help="do not act as the RC receiver (laptop profile)")
     args = ap.parse_args(argv)
-    aircraft = Aircraft(Airframe.load(args.airframe), yaw=math.radians(args.heading), home_alt_m=args.home_alt, seed=args.seed)
+    airframe = Airframe.load(args.airframe)
+    if args.ground:
+        airframe.ground = dict(airframe.ground, type=args.ground)
+    aircraft = Aircraft(airframe, yaw=math.radians(args.heading), home_alt_m=args.home_alt, seed=args.seed)
     aircraft.temp_offset, aircraft.turbulence = args.temp_offset, args.turbulence
     if args.wind:
         aircraft.wind = tuple(args.wind)

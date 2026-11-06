@@ -28,6 +28,7 @@ Wynik: `.cache/firmware-out/`
 |---|---|---|
 | `0001-plane-roll-dt-gain.patch` | nowy parametr `ROLL_DT_GAIN` (0–100 %): wyjście regulatora przechyłu dokładane do rozdziału gazu lewy/prawy, niezależnie od `RUDD_DT_GAIN` (który idzie tylko od steru) | 0, czyli bez zmiany zachowania |
 | `0002-waf-gcc16-warnings.patch` | tylko system budowania: na GCC 16.2+ (np. Fedora 44) trzy znane fałszywe ostrzeżenia (`maybe-uninitialized`, `format-truncation`, `array-bounds`) zostają ostrzeżeniami, jak w 4.7.1 dla GCC 14.0–16.1; bez tego build SITL staje na `AC_PID.cpp` | kod wynikowy bez zmian; build płytki (gcc-arm 10) nie jest dotknięty |
+| `0003-tailsitter-yaw-diff-thrust.patch` | tailsitter: `Q_TAILSIT_DTYAW` (−1…1) kieruje wyjście kursu VTOL na różnicę ciągu silników, `Q_TAILSIT_DTYRUD` (0…2) dokłada ster, który znosi uboczny przechył tej różnicy | 0, czyli bez zmiany zachowania |
 
 `ROLL_DT_GAIN` pozwala stroić udział silników w skręcie osobno od ogona. Różnica ciągu daje moment yaw, a na tym płatowcu
 (skrzydło bez wzniosu, silniki tuż przed skrzydłem) także przechył: przez strumień śmigła na skrzydle i moment reakcyjny śmigieł.
@@ -36,6 +37,25 @@ do pierwszych lotów wystarcza oficjalne 4.7.1 (`docs/simulation.md`).
 Działa tylko na własnym firmware. Parametru nie ma w plikach `params/`, bo `tools/check_params.py` sprawdza je względem
 oficjalnej wersji 4.7.1; ustaw go ręcznie po wgraniu własnego firmware (zacznij od 0, zwiększaj w locie FBWA).
 Sprawdzony testem `pytest -m sitl -k roll_dt`.
+
+### Kurs w zawisie (`0003`)
+
+W zawisie tailsittera kurs to obrót wokół osi ciągu. Oficjalny ArduPilot wysyła wyjście kursu na lotki lub elevony
+w strumieniu śmigieł, a tego samolotu nie mają: obrót wokół osi ciągu dają tylko moment reakcyjny śmigieł
+i opływ skrzydła za nimi, czyli różnica ciągu. Bez łatki kurs jest więc niesterowany. Do tego każda różnica ciągu,
+której regulator przechyłu VTOL używa do trzymania pionu, obraca samolot dalej. W SITL kręcił się w zawisie o ok. 15°/s
+i wchodził w przejście do lotu poziomego już z tą prędkością przechyłu. Raz skończyło się to upadkiem.
+
+`Q_TAILSIT_DTYAW` dodaje wyjście kursu do rozdziału ciągu lewy/prawy. Znak zależy od kierunku obrotu śmigieł:
+**+1 dla lewego śmigła obracającego się przeciwnie do wskazówek zegara patrząc od tyłu** (tak jak w `docs/wiring.md`),
+−1 dla odwrotnego. Przy odwrotnych kierunkach moment reakcyjny i opływ skrzydła prawie się znoszą i sterowanie kursem
+słabnie, więc kierunki z `wiring.md` są tu istotne. Ta sama różnica ciągu przechyla też samolot w osi przechyłu VTOL.
+`Q_TAILSIT_DTYRUD` dokłada wtedy ster na płetwach w strumieniu, który ten przechył znosi. 0,87 wyliczono z modelu
+(`sim/airframe.json`): tyle wychylenia steru na jednostkę rozdziału ciągu daje taki sam moment przeciwny.
+
+W SITL z `Q_TAILSIT_DTYAW` 1 i `Q_TAILSIT_DTYRUD` 0,87 kurs trzyma się w zawisie w ±5°, a przejścia w obie strony
+zaczynają się bez przechyłu. Skuteczność jest mała: przy połowie zakresu rozdziału ciągu ok. 0,16 N·m. Dlatego
+`Q_A_RAT_YAW_P` musi być kilka razy większe niż domyślne (szczegóły w `docs/vtol.md`).
 
 ## Zasady dodawania łatek
 

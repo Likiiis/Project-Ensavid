@@ -5,7 +5,8 @@ Checks: unknown names, non-numeric values, duplicates, out-of-range values, para
 features that are compiled out of the MatekF405-Wing build, profiles that override the
 baseline, and profiles that do not all set the same parameters (switching profiles must
 overwrite every value the other profile set). Warns on deprecated/renamed names and on
-values outside a listed enum.
+values outside a listed enum. Parameters added by firmware/patches/ are known too (with the
+range from their @Range line); the summary lists them, as they need the custom firmware.
 
 Usage:
     python3 tools/check_params.py                  # baseline + all profiles
@@ -78,6 +79,43 @@ def load_metadata(path, pin):
     return meta
 
 
+# parameter group of each patched source file: the prefix its AP_GROUPINFO names get
+PATCH_GROUPS = {
+    "ArduPlane/Parameters.cpp": "",
+    "ArduPlane/tailsitter.cpp": "Q_TAILSIT_",
+}
+
+
+def load_patch_params(patch_dir=None):
+    """Parameters added by the firmware patches: {name: metadata like load_metadata, plus 'patch'}."""
+    patch_dir = patch_dir or os.path.join(ROOT, "firmware", "patches")
+    found = {}
+    if not os.path.isdir(patch_dir):
+        return found
+    for fname in sorted(os.listdir(patch_dir)):
+        if not fname.endswith(".patch"):
+            continue
+        prefix, rng = None, None
+        with open(os.path.join(patch_dir, fname)) as f:
+            for line in f:
+                if line.startswith("+++ "):
+                    path = line[4:].strip()
+                    path = path[2:] if path.startswith("b/") else path
+                    prefix = PATCH_GROUPS.get(path)
+                    continue
+                if not line.startswith("+") or prefix is None:
+                    continue
+                text = line[1:].strip()
+                if text.startswith("// @Range:"):
+                    parts = text.split(":", 1)[1].split()
+                    rng = (float(parts[0]), float(parts[1])) if len(parts) == 2 else None
+                elif text.startswith("AP_GROUPINFO(") or text.startswith("AP_GROUPINFO_FLAGS("):
+                    name = prefix + text.split('"')[1]
+                    found[name] = {"range": rng, "values": set(), "bitmask": False, "renamed": False, "patch": fname}
+                    rng = None
+    return found
+
+
 def parse_file(path):
     """Return ([(lineno, name, value_str)], [error strings])."""
     entries, errors = [], []
@@ -135,6 +173,8 @@ def main():
 
     pin = read_pin()
     meta = load_metadata(args.metadata, pin)
+    patched = {n: m for n, m in load_patch_params().items() if n not in meta}
+    meta.update(patched)
     base = os.path.join(ROOT, "params", "baseline.param")
     profiles_dir = os.path.join(ROOT, "params", "profiles")
     profiles = sorted(
@@ -162,6 +202,10 @@ def main():
             for name in sorted(union - keys[path]):
                 errors.append("%s: %s is set by another profile but not here" % (os.path.relpath(path, ROOT), name))
 
+    custom = sorted({n for params in parsed.values() for n in params if n in patched})
+    if custom:
+        print("custom firmware only (firmware/patches): " + ", ".join(
+            "%s (%s)" % (n, patched[n]["patch"]) for n in custom))
     for w in warnings:
         print("warning: " + w)
     for e in errors:

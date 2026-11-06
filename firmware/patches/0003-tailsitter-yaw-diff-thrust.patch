@@ -1,0 +1,127 @@
+Plane: tailsitter VTOL yaw through the left/right thrust split
+
+A dual-motor tailsitter whose only surfaces are a tail (elevator, rudder) has
+nothing that turns it about the thrust axis in the hover: the copter yaw output
+goes to ailerons/elevons. Its heading drifts, and whatever thrust split the VTOL
+roll loop uses turns it further through the propeller reaction torque.
+
+Q_TAILSIT_DTYAW adds the yaw output to the thrust split (sign set by the
+propeller rotation). The split also makes a VTOL roll moment; Q_TAILSIT_DTYRUD
+adds rudder against it, 0 leaves that to the roll loop. Defaults 0: no change.
+
+Parameter indices 23 and 24 in the Q_TAILSIT_ group are free in Plane-4.7.1;
+re-check them when moving to a newer ArduPilot release.
+
+diff --git a/ArduPlane/tailsitter.cpp b/ArduPlane/tailsitter.cpp
+index 2ad39c4..21d72a9 100644
+--- a/ArduPlane/tailsitter.cpp
++++ b/ArduPlane/tailsitter.cpp
+@@ -165,6 +165,20 @@ const AP_Param::GroupInfo Tailsitter::var_info[] = {
+     // @Range: 0 15
+     AP_GROUPINFO("MIN_VO", 22, Tailsitter, disk_loading_min_outflow, 0),
+ 
++    // @Param: DTYAW
++    // @DisplayName: Tailsitter VTOL yaw from differential thrust
++    // @Description: Adds the VTOL yaw output to the left/right thrust split of a dual-motor tailsitter, for airframes without ailerons or elevons in the propeller slipstream. The split turns the airframe about the thrust axis through the propeller reaction torque (and the blown wing). Positive when the left propeller turns counter-clockwise seen from behind, negative for the opposite rotation. 0 disables.
++    // @Range: -1 1
++    // @User: Advanced
++    AP_GROUPINFO("DTYAW", 23, Tailsitter, diff_thrust_yaw, 0),
++
++    // @Param: DTYRUD
++    // @DisplayName: Tailsitter VTOL yaw split rudder compensation
++    // @Description: Rudder output added per unit of the Q_TAILSIT_DTYAW thrust split, against the VTOL roll moment that the split also makes. 0 leaves it to the VTOL roll controller.
++    // @Range: 0 2
++    // @User: Advanced
++    AP_GROUPINFO("DTYRUD", 24, Tailsitter, diff_thrust_yaw_rudder, 0),
++
+     AP_GROUPEND
+ };
+ 
+@@ -289,6 +303,11 @@ void Tailsitter::output(void)
+         return;
+     }
+ 
++    if (tailsitter_motors != nullptr) {
++        // used from the next motor output on
++        tailsitter_motors->set_yaw_diff_thrust(diff_thrust_yaw);
++    }
++
+     if (!hal.util->get_soft_armed() ||
+         SRV_Channels::get_emergency_stop()) {
+         // Ensure motors stop on disarm
+@@ -439,7 +458,9 @@ void Tailsitter::output(void)
+     // pull in copter control outputs
+     SRV_Channels::set_output_scaled(SRV_Channel::k_aileron, (motors->get_yaw()+motors->get_yaw_ff())*-SERVO_MAX*VTOL_yaw_scale);
+     SRV_Channels::set_output_scaled(SRV_Channel::k_elevator, (motors->get_pitch()+motors->get_pitch_ff())*SERVO_MAX*VTOL_pitch_scale);
+-    SRV_Channels::set_output_scaled(SRV_Channel::k_rudder, (motors->get_roll()+motors->get_roll_ff())*SERVO_MAX*VTOL_roll_scale);
++    // the yaw thrust split (Q_TAILSIT_DTYAW) also rolls the VTOL frame, the rudder takes that out
++    const float yaw_rudder = (motors->get_yaw()+motors->get_yaw_ff()) * diff_thrust_yaw * diff_thrust_yaw_rudder;
++    SRV_Channels::set_output_scaled(SRV_Channel::k_rudder, ((motors->get_roll()+motors->get_roll_ff())*VTOL_roll_scale + yaw_rudder)*SERVO_MAX);
+ 
+     if (plane.arming.is_armed_and_safety_off()) {
+         // scale surfaces for throttle
+diff --git a/ArduPlane/tailsitter.h b/ArduPlane/tailsitter.h
+index 2fba0dd..17603d7 100644
+--- a/ArduPlane/tailsitter.h
++++ b/ArduPlane/tailsitter.h
+@@ -110,6 +110,8 @@ public:
+     AP_Float VTOL_pitch_scale;
+     AP_Float VTOL_yaw_scale;
+     AP_Float disk_loading_min_outflow;
++    AP_Float diff_thrust_yaw;
++    AP_Float diff_thrust_yaw_rudder;
+ 
+     AP_MotorsTailsitter* tailsitter_motors;
+ 
+diff --git a/libraries/AP_Motors/AP_MotorsTailsitter.cpp b/libraries/AP_Motors/AP_MotorsTailsitter.cpp
+index 286a575..db54f89 100644
+--- a/libraries/AP_Motors/AP_MotorsTailsitter.cpp
++++ b/libraries/AP_Motors/AP_MotorsTailsitter.cpp
+@@ -170,9 +170,21 @@ void AP_MotorsTailsitter::output_armed_stabilizing()
+         limit.roll = true;
+     }
+ 
++    // yaw through the thrust split: positive yaw needs the right motor above the left one when the left
++    // propeller turns counter-clockwise seen from behind (Q_TAILSIT_DTYAW sign covers the other way round)
++    float split = roll_thrust;
++    if (!is_zero(_yaw_diff_thrust)) {
++        split -= yaw_thrust * compensation_gain * _yaw_diff_thrust;
++        if (fabsf(split) >= 1.0) {
++            split = constrain_float(split, -1.0, 1.0);
++            limit.roll = true;
++            limit.yaw = true;
++        }
++    }
++
+     // calculate left and right throttle outputs
+-    _thrust_left  = throttle_thrust + roll_thrust * 0.5f;
+-    _thrust_right = throttle_thrust - roll_thrust * 0.5f;
++    _thrust_left  = throttle_thrust + split * 0.5f;
++    _thrust_right = throttle_thrust - split * 0.5f;
+ 
+     thrust_max = MAX(_thrust_right,_thrust_left);
+     thrust_min = MIN(_thrust_right,_thrust_left);
+diff --git a/libraries/AP_Motors/AP_MotorsTailsitter.h b/libraries/AP_Motors/AP_MotorsTailsitter.h
+index 679c25a..34f86b3 100644
+--- a/libraries/AP_Motors/AP_MotorsTailsitter.h
++++ b/libraries/AP_Motors/AP_MotorsTailsitter.h
+@@ -32,6 +32,9 @@ public:
+     // Set by tailsitters using diskloading minumum outflow velocity limit
+     void set_min_throttle(float val) {_external_min_throttle = val;}
+ 
++    // Set by tailsitters that yaw through the left/right thrust split (no surfaces in the slipstream for yaw)
++    void set_yaw_diff_thrust(float gain) {_yaw_diff_thrust = gain;}
++
+ protected:
+     // calculate motor outputs
+     void output_armed_stabilizing() override;
+@@ -51,6 +54,9 @@ protected:
+     // Set by tailsitters using diskloading minumum outflow velocity limit
+     float _external_min_throttle;
+ 
++    // share of the yaw output added to the thrust split, 0 = none
++    float _yaw_diff_thrust = 0.0f;
++
+     // true if differential thrust is available
+     bool _has_diff_thrust;
+ 

@@ -46,7 +46,7 @@ Większość punktów poniżej przeprowadzi i sprawdzi `ensavid --link usb groun
 - PID-y: baseline ma tylko wartości startowe przechyłu z symulacji (`RLL_RATE_*`, `docs/simulation.md`), domyślne są dla tego płatowca
   za słabe. **Obowiązkowo `AUTOTUNE`** w pierwszych lotach (tryb AUTOTUNE, pełne wychylenia drążka roll i pitch), potem ręcznie, jeśli trzeba,
   i zapis wyniku do `params/baseline.param` (`ensavid --link usb params diff` pokaże, co się zmieniło)
-- prędkości (`AIRSPEED_*`, `TRIM_THROTTLE`) w baseline są z modelu przy założonej masie 1,4 kg: zważ samolot, wpisz masę do `sim/airframe.json`,
+- prędkości (`AIRSPEED_*`, `TRIM_THROTTLE`) w baseline są z modelu przy założonej masie 1,45 kg i wymaganych silnikach: zważ samolot, wpisz masę do `sim/airframe.json`,
   uruchom `python -m ensavid.sim.aero` i popraw je przed pierwszym lotem, jeśli raport ostrzega 
 - kalibracja pitota: `ARSPD_AUTOCAL` w locie kołowym, potem zapis `ARSPD_RATIO`
 - filtry: do strojenia notchy włącz `INS_LOG_BAT_MASK` i zbadaj widmo wibracji w logu

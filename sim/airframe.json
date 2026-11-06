@@ -1,48 +1,335 @@
 {
-  "_comment": "Ensavid airframe for the SITL physics backend. Body axes: x forward, y right, z down. Geometry from the CAD model Drone_assembly_hullA_v2 (SolidWorks STEP, 2026-11-05); derivatives estimated from that geometry with textbook methods. Everything listed in _estimates is not measured yet.",
+  "_comment": "Ensavid airframe for the SITL physics backend, built up from its surfaces. Body axes: x forward, y right, z down, origin at the CG (27 % of the wing chord). Geometry from the CAD model Drone_assembly_hullA_v2 (SolidWorks STEP, 2026-11-05); surface lift slopes, stall and drag are textbook estimates. Everything in _estimates is not measured yet.",
   "_source": {
-    "wing": "900 x 180 mm rectangular, NACA 0015, no dihedral, no twist, mid wing on the fuselage axis, incidence 2.9 deg (sign assumed nose up)",
-    "fuselage": "80 mm tube, 450 mm + 200 mm tail cone on a 2-axis gimbal at 475 mm behind the wing quarter chord",
-    "tail": "H tail on the moving cone: stabiliser 358 x 70 mm, two fins 140 x 70 mm symmetric above and below the axis; tail volume Vh 0.41, Vv 0.063",
-    "motors": "2x A2212 1400KV tractors at y = +-152 mm on the fuselage axis height; 8 in props (fuselage clearance limit 8.5 in)"
+    "wing": "900 x 180 mm rectangular, NACA 0015, no dihedral, no twist, mid wing on the fuselage axis, incidence 2.9 deg (sign assumed nose up); split into strips so the part behind each prop (0.9 x prop diameter, minus the nacelle) sees the slipstream",
+    "tail": "H tail on the moving cone, gimbal 0.30 m behind the CG: stabiliser 358 x 70 mm (outer 98 mm of each half in the slipstream), two fins 140 x 70 mm at y = +-178 mm, symmetric above and below the axis, inside the slipstream; the tail is also the landing gear",
+    "motors": "tractors at y = +-152 mm on the fuselage axis height, 8 in props (fuselage clearance limit 8.5 in). Thrust and current are the REQUIREMENT for the new motors (>= 1.15 kgf at <= 30 A on 3S): the A2212 1400KV give ~0.7 kgf, too little to hover",
+    "ground": "standing on the tail: the 4 trailing-edge tips of the fins and the end of the tail cone. In the CAD the cone sticks out 10 mm beyond the fins: the aircraft then leans ~8 deg onto two fin tips, past its tipping angle (base +-70 mm in pitch, CG ~0.53 m up, ~7.5 deg), and falls over. Modelled with the cone flush with the fins."
   },
-  "_estimates": ["mass_kg (1.4 kg assumes LW-PLA prints; PLA would be ~2.3 kg)", "inertia_kgm2", "aero", "motors.thrust_max_n", "motors.current_max_a",
-                 "motors.torque_per_thrust_m", "prop_pitch_speed_ms", "slipstream", "tail.pitch_max_rad", "tail.yaw_max_rad", "CG at 27 % of the chord (assumed balanced)"],
-
-  "mass_kg": 1.4,
-  "inertia_kgm2": {"ixx": 0.040, "iyy": 0.045, "izz": 0.080},
-  "wing": {"area_m2": 0.162, "span_m": 0.90, "chord_m": 0.18, "oswald": 0.80},
-
-  "aero": {
-    "cl0": 0.18, "_cl0": "wing incidence 2.9 deg minus tail downwash",
-    "cl_alpha": 4.3, "alpha_stall_rad": 0.24, "stall_sharpness": 50.0, "_stall": "CLmax ~0.93 at a wing angle of ~14 deg (NACA 0015, Re ~2e5)",
-    "cd0": 0.040, "_cd0": "thick NACA 0015 wing, 80 mm fuselage, 8.4 mm flat tail plates, nacelles, gimbal gap",
-    "cy_beta": -0.48, "cy_dr": -0.38,
-    "cl_beta": -0.01, "_cl_beta": "no dihedral, mid wing, fins symmetric about the axis: almost no roll from sideslip, so the tail alone cannot bank the aircraft",
-    "cl_p": -0.50, "cl_r": 0.10, "cl_dr": 0.0,
-    "cm0": 0.035, "cm_alpha": -0.43, "cm_q": -7.5, "cm_de": 1.3,
-    "cn_beta": 0.15, "cn_p": -0.05, "cn_r": -0.22, "cn_dr": 0.20
+  "_estimates": [
+    "mass_kg (1.45 kg: LW-PLA prints and the heavier motors; PLA would be ~2.3 kg)",
+    "inertia_kgm2",
+    "surfaces.cl_alpha / alpha_stall_rad / cd0",
+    "body.drag_area_m2",
+    "motors.thrust_max_n / current_max_a (requirement)",
+    "motors.torque_per_thrust_m",
+    "prop_pitch_speed_ms",
+    "slipstream factors",
+    "tail.pitch_max_rad / yaw_max_rad",
+    "CG at 27 % of the chord (assumed balanced)"
+  ],
+  "mass_kg": 1.45,
+  "inertia_kgm2": {
+    "ixx": 0.041,
+    "iyy": 0.045,
+    "izz": 0.081
   },
-
+  "wing": {
+    "area_m2": 0.162,
+    "span_m": 0.9,
+    "chord_m": 0.18
+  },
+  "surfaces": [
+    {
+      "name": "wing left inboard",
+      "orientation": "horizontal",
+      "pos_m": [
+        0.0035,
+        -0.039,
+        0.0
+      ],
+      "area_m2": 0.01404,
+      "aspect_ratio": 5.0,
+      "oswald": 0.85,
+      "incidence_rad": 0.0506,
+      "cl_alpha": 4.0,
+      "alpha_stall_rad": 0.244,
+      "cd0": 0.013
+    },
+    {
+      "name": "wing left behind prop",
+      "orientation": "horizontal",
+      "pos_m": [
+        0.0035,
+        -0.152,
+        0.0
+      ],
+      "area_m2": 0.02664,
+      "aspect_ratio": 5.0,
+      "oswald": 0.85,
+      "incidence_rad": 0.0506,
+      "cl_alpha": 4.0,
+      "alpha_stall_rad": 0.244,
+      "cd0": 0.013,
+      "slipstream": {
+        "motor": 0,
+        "factor": 0.75
+      }
+    },
+    {
+      "name": "wing left outboard",
+      "orientation": "horizontal",
+      "pos_m": [
+        0.0035,
+        -0.338,
+        0.0
+      ],
+      "area_m2": 0.04032,
+      "aspect_ratio": 5.0,
+      "oswald": 0.85,
+      "incidence_rad": 0.0506,
+      "cl_alpha": 4.0,
+      "alpha_stall_rad": 0.244,
+      "cd0": 0.013
+    },
+    {
+      "name": "wing right inboard",
+      "orientation": "horizontal",
+      "pos_m": [
+        0.0035,
+        0.039,
+        0.0
+      ],
+      "area_m2": 0.01404,
+      "aspect_ratio": 5.0,
+      "oswald": 0.85,
+      "incidence_rad": 0.0506,
+      "cl_alpha": 4.0,
+      "alpha_stall_rad": 0.244,
+      "cd0": 0.013
+    },
+    {
+      "name": "wing right behind prop",
+      "orientation": "horizontal",
+      "pos_m": [
+        0.0035,
+        0.152,
+        0.0
+      ],
+      "area_m2": 0.02664,
+      "aspect_ratio": 5.0,
+      "oswald": 0.85,
+      "incidence_rad": 0.0506,
+      "cl_alpha": 4.0,
+      "alpha_stall_rad": 0.244,
+      "cd0": 0.013,
+      "slipstream": {
+        "motor": 1,
+        "factor": 0.75
+      }
+    },
+    {
+      "name": "wing right outboard",
+      "orientation": "horizontal",
+      "pos_m": [
+        0.0035,
+        0.338,
+        0.0
+      ],
+      "area_m2": 0.04032,
+      "aspect_ratio": 5.0,
+      "oswald": 0.85,
+      "incidence_rad": 0.0506,
+      "cl_alpha": 4.0,
+      "alpha_stall_rad": 0.244,
+      "cd0": 0.013
+    },
+    {
+      "name": "stabiliser left inner",
+      "orientation": "horizontal",
+      "pos_m": [
+        -0.4667,
+        -0.04,
+        0.0
+      ],
+      "area_m2": 0.00567,
+      "aspect_ratio": 5.1,
+      "cl_alpha": 3.8,
+      "alpha_stall_rad": 0.21,
+      "cd0": 0.03,
+      "control": "pitch",
+      "downwash": 0.4
+    },
+    {
+      "name": "stabiliser left in slipstream",
+      "orientation": "horizontal",
+      "pos_m": [
+        -0.4667,
+        -0.13,
+        0.0
+      ],
+      "area_m2": 0.00686,
+      "aspect_ratio": 5.1,
+      "cl_alpha": 3.8,
+      "alpha_stall_rad": 0.21,
+      "cd0": 0.03,
+      "control": "pitch",
+      "downwash": 0.4,
+      "slipstream": {
+        "motor": 0,
+        "factor": 1.0
+      }
+    },
+    {
+      "name": "stabiliser right inner",
+      "orientation": "horizontal",
+      "pos_m": [
+        -0.4667,
+        0.04,
+        0.0
+      ],
+      "area_m2": 0.00567,
+      "aspect_ratio": 5.1,
+      "cl_alpha": 3.8,
+      "alpha_stall_rad": 0.21,
+      "cd0": 0.03,
+      "control": "pitch",
+      "downwash": 0.4
+    },
+    {
+      "name": "stabiliser right in slipstream",
+      "orientation": "horizontal",
+      "pos_m": [
+        -0.4667,
+        0.13,
+        0.0
+      ],
+      "area_m2": 0.00686,
+      "aspect_ratio": 5.1,
+      "cl_alpha": 3.8,
+      "alpha_stall_rad": 0.21,
+      "cd0": 0.03,
+      "control": "pitch",
+      "downwash": 0.4,
+      "slipstream": {
+        "motor": 1,
+        "factor": 1.0
+      }
+    },
+    {
+      "name": "fin left",
+      "orientation": "vertical",
+      "pos_m": [
+        -0.4667,
+        -0.178,
+        0.0
+      ],
+      "area_m2": 0.0098,
+      "aspect_ratio": 2.0,
+      "cl_alpha": 2.8,
+      "alpha_stall_rad": 0.3,
+      "cd0": 0.03,
+      "control": "yaw",
+      "slipstream": {
+        "motor": 0,
+        "factor": 1.0
+      }
+    },
+    {
+      "name": "fin right",
+      "orientation": "vertical",
+      "pos_m": [
+        -0.4667,
+        0.178,
+        0.0
+      ],
+      "area_m2": 0.0098,
+      "aspect_ratio": 2.0,
+      "cl_alpha": 2.8,
+      "alpha_stall_rad": 0.3,
+      "cd0": 0.03,
+      "control": "yaw",
+      "slipstream": {
+        "motor": 1,
+        "factor": 1.0
+      }
+    }
+  ],
+  "body": {
+    "drag_area_m2": [
+      0.003,
+      0.085,
+      0.084
+    ],
+    "_drag_area_m2": "x: fuselage, nacelles, cone, gimbal gap (CD0 0.040 of the whole aircraft with the surfaces); y, z: cross-flow drag of the fuselage and nacelles"
+  },
   "tail": {
-    "pitch_channel": 5, "yaw_channel": 6,
-    "pitch_max_rad": 0.35, "yaw_max_rad": 0.35,
+    "pitch_channel": 5,
+    "yaw_channel": 6,
+    "pitch_max_rad": 0.35,
+    "yaw_max_rad": 0.35,
     "servo_tau_s": 0.05,
     "_sign": "PWM above 1500 = nose up (pitch) / nose right (yaw), matching the ArduPilot SITL plane"
   },
-
   "motors": [
-    {"name": "left (tractor)",  "channel": 1, "y_m": -0.152, "z_m": 0.0, "thrust_max_n": 7.0, "current_max_a": 15.0,
-     "prop_diameter_m": 0.203, "blown_span_m": 0.148, "torque_per_thrust_m": 0.014, "spin": -1},
-    {"name": "right (tractor)", "channel": 2, "y_m":  0.152, "z_m": 0.0, "thrust_max_n": 7.0, "current_max_a": 15.0,
-     "prop_diameter_m": 0.203, "blown_span_m": 0.148, "torque_per_thrust_m": 0.014, "spin": 1}
+    {
+      "name": "left (tractor)",
+      "channel": 1,
+      "y_m": -0.152,
+      "z_m": 0.0,
+      "thrust_max_n": 11.5,
+      "current_max_a": 28.0,
+      "prop_diameter_m": 0.203,
+      "torque_per_thrust_m": 0.014,
+      "spin": -1
+    },
+    {
+      "name": "right (tractor)",
+      "channel": 2,
+      "y_m": 0.152,
+      "z_m": 0.0,
+      "thrust_max_n": 11.5,
+      "current_max_a": 28.0,
+      "prop_diameter_m": 0.203,
+      "torque_per_thrust_m": 0.014,
+      "spin": 1
+    }
   ],
   "_spin": "seen from behind: +1 clockwise, -1 counter-clockwise. Left CCW / right CW makes the reaction torque roll the aircraft the same way as the yaw from a thrust difference",
   "motor_tau_s": 0.05,
-  "prop_pitch_speed_ms": 23.0,
-  "slipstream": {"factor": 0.75, "cd": 0.015, "_factor": "share of the far-wake velocity increase reached at the wing (prop ~40 mm ahead of the leading edge)"},
-
-  "battery": {"cells": 3, "capacity_mah": 2200, "internal_resistance_ohm": 0.030},
-
-  "ground": {"rolling_friction": 0.05, "yaw_damping": 4.0}
+  "prop_pitch_speed_ms": 26.0,
+  "battery": {
+    "cells": 3,
+    "capacity_mah": 2200,
+    "internal_resistance_ohm": 0.03,
+    "avionics_current_a": 0.4,
+    "_avionics_current_a": "FC, receiver, GPS, pitot and the two servos at rest, seen at the pack: always above zero, which ArduPilot's battery resistance estimate needs to start from the resting voltage"
+  },
+  "ground": {
+    "type": "runway",
+    "rolling_friction": 0.05,
+    "yaw_damping": 4.0,
+    "_type": "runway: classic take-off on wheels; contacts: standing on the points below (the tailsitter)",
+    "contacts_m": [
+      [
+        -0.519,
+        0.0,
+        0.0
+      ],
+      [
+        -0.519,
+        -0.178,
+        -0.07
+      ],
+      [
+        -0.519,
+        -0.178,
+        0.07
+      ],
+      [
+        -0.519,
+        0.178,
+        -0.07
+      ],
+      [
+        -0.519,
+        0.178,
+        0.07
+      ]
+    ],
+    "stiffness_n_m": 2000.0,
+    "damping_ns_m": 30.0,
+    "friction": 0.6,
+    "start_pitch_deg": 90.0
+  }
 }

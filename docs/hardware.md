@@ -7,8 +7,23 @@
 | Matek ASPD-4525 | pitot, czujnik MS4525 | SDA/SCL → `DA1/CL1` (I2C1, razem z barometrem płytki), `ARSPD_BUS=0`; 5 V i GND z płytki |
 | RadioMaster RP1 V2 ELRS 2.4 GHz | odbiornik ELRS (CRSF albo MAVLink) | TX odbiornika → R1, RX odbiornika → T1 (`SERIAL1`), 5 V i GND |
 | 2× Skystars Jupiter 35A | regulatory | sygnał → wyjście 1 (lewy) i 2 (prawy), zasilanie z padów ESC na FC |
-| 2× A2212 1400KV | silniki | po jednym na stronę, ciągnące: wały i ciąg skierowane do przodu |
+| 2× A2212 1400KV | silniki (do wymiany) | po jednym na stronę, ciągnące: wały i ciąg skierowane do przodu. **Za słabe do pionowego startu**: ok. 0,7 kgf na 3S ze śmigłem 8", czyli ciąg do ciężaru ok. 1,0. Wymaganie dla nowych w sekcji niżej |
 | 2× JX PDI-6221MG | serwa ogona | wyjście 5 (oś pitch) i 6 (oś yaw) |
+
+## Wymaganie dla silników (tailsitter: pionowy start i lądowanie na ogonie)
+
+Zmienić można tylko silniki: śmigła zostają 8" (od osi silnika do burty kadłuba jest 112 mm), ESC Jupiter 35 A, bateria 3S.
+Do zawisu z zapasem na sterowanie potrzeba ciągu do ciężaru co najmniej 1,6 (ArduPilot zaleca zawis przy ok. połowie gazu).
+
+| | Wartość | Skąd |
+|---|---|---|
+| ciąg statyczny na silnik | **≥ 1,15 kgf** na 3S ze śmigłem 8×4–8×4,5 | 1,6 × ok. 1,45 kg (z cięższymi silnikami) / 2 |
+| prąd przy pełnym gazie | **≤ 30 A** na silnik | ESC 35 A z zapasem; razem ok. 56 A, poniżej 60 A ciągłych czujnika prądu FC |
+| moc | ≥ 300 W | teoria pędu dla śmigła 8" (sprawność śmigła ok. 0,6, napędu ok. 0,78) |
+| KV | ok. 1500–1700 | ok. 14 000 obr/min pod obciążeniem na 3S |
+
+Sprawdzaj w tabeli testów producenta dla śmigła 8" na 3S. Prąd w zawisie ok. 27 A łącznie: pakiet 2200 mAh to ok. 4 minuty
+samego zawisu (przejścia trwają sekundy, lot poziomy bierze ok. 7 A). Symulacja (`sim/airframe.json`) liczy z tym wymaganiem.
 
 ## Sensory na płytce FC
 

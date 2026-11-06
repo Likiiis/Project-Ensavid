@@ -72,10 +72,10 @@ BATT_LOW_TIMER,10
 BATT_LOW_VOLT,10.5
 BATT_CRT_VOLT,9.9
 BATT_ARM_VOLT,11.4
-# Sag-compensated voltage for the low/critical failsafe. Found in SITL with the earlier 4-motor layout: with raw
-# voltage a half-charged pack falsely triggered "battery low" in a full-throttle climb (~45 A), and once the pilot
-# left that RTL a really empty pack was not reported again. With 2 motors (~22 A) the same climb sags to ~10.8 V,
-# only 0.3 V above BATT_LOW_VOLT, so it stays. Needs a calibrated current sensor (BATT_AMP_PERVLT).
+# Sag-compensated voltage for the low/critical failsafe. With raw voltage a half-charged pack falsely triggers
+# "battery low" in a full-throttle climb, and once the pilot leaves that RTL a really empty pack is not reported
+# again (SITL). With the motors the tailsitter needs, full throttle draws ~53 A and sags a half pack to ~9.8 V.
+# Needs a calibrated current sensor (BATT_AMP_PERVLT): ArduPilot learns the pack resistance from current changes.
 BATT_FS_VOLTSRC,1
 BATT_FS_LOW_ACT,1
 BATT_FS_CRT_ACT,1
@@ -113,16 +113,15 @@ AHRS_ORIENTATION,0
 ROLL_LIMIT_DEG,30
 RTL_ALTITUDE,60
 
-# --- Starting values for this airframe (SITL on the CAD model, 1.4 kg assumed; see docs/simulation.md)
-# 0.9 x 0.18 m wing: stall ~12.2 m/s, fastest level flight ~19.8 m/s on 8 in props in standard air,
-# 18.9 m/s on a 32 C day (thin air, less thrust), hence MAX 18. The defaults (9 / 12 / 22 m/s) fly below
-# the stall. Gusts of 1.5 m/s in a 6 m/s wind already pull the airspeed down to ~12 m/s in SITL: little
-# margin, fly in light wind. Re-check with `python -m ensavid.sim.aero [--alt M --temp-offset C]` once the
-# aircraft is weighed: the stall speed grows with the square root of the mass.
-AIRSPEED_MIN,15
-AIRSPEED_CRUISE,16
-AIRSPEED_MAX,18
-TRIM_THROTTLE,60
+# --- Starting values for this airframe (SITL on the CAD model, 1.45 kg assumed; see docs/simulation.md)
+# 0.9 x 0.18 m wing: trimmed stall ~13.1 m/s. With the motors the tailsitter needs (>= 1.15 kgf each on
+# 3S, 8 in props) the fastest level flight is ~23 m/s, 22 m/s on a 32 C day, hence MAX 21. The defaults
+# (9 / 12 / 22 m/s) fly below the stall. Re-check with `python -m ensavid.sim.aero [--alt M --temp-offset C]`
+# once the aircraft is weighed: the stall speed grows with the square root of the mass.
+AIRSPEED_MIN,16
+AIRSPEED_CRUISE,18
+AIRSPEED_MAX,21
+TRIM_THROTTLE,50
 # Roll is flown through yaw and differential thrust, much weaker than ailerons: with the default rate
 # gains the model misses the demanded bank by 17-30 deg RMS in an AUTO mission. AUTOTUNE in SITL gave
 # FF 1.50 / P 2.05 / I 1.50 / D 0.061 (5.3 deg RMS), P and I far above the documented ranges. These values

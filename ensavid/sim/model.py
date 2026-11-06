@@ -1,10 +1,16 @@
-"""6-DOF flight model of the Ensavid airframe.
+"""6-DOF flight model of the Ensavid airframe, built up from its parts.
 
-No ailerons: an all-moving tail rotated on two axes (pitch, yaw) and two tractor motors, one on
-each side. Left/right thrust difference makes yaw. Roll comes from the sideslip-to-roll coupling
-(cl_beta, i.e. dihedral), which the autopilot relies on with RUDDER_ONLY, and from the motors
-themselves: each propeller blows the wing section behind it (slipstream lift) and pushes back on the
-airframe with its reaction torque, so a thrust difference also rolls the aircraft.
+No ailerons: an all-moving tail on a two-axis gimbal (pitch, yaw) and two tractor motors, one on
+each side. Every lifting surface (wing strips, stabiliser halves, fins) is computed on its own, with
+the air it actually meets: the aircraft's motion through the air, its rotation (omega x r) and, behind
+a propeller, the slipstream from momentum theory. That one mechanism gives what a set of
+whole-aircraft coefficients cannot: hover and transition of the tailsitter (90 deg to the free stream,
+controlled by the tail in the slipstream), the slipstream lift that turns a thrust difference into
+roll, and the damping in all three axes. The counter-rotating props also push back with their
+reaction torque.
+
+Ground: wheels on a runway (classic take-off) or contact points (the tailsitter standing on its tail),
+"ground.type" in airframe.json.
 """
 import json
 import math
@@ -15,6 +21,10 @@ from . import vec
 GRAVITY = 9.80665
 RHO = 1.225                # sea-level standard density: reference for equivalent airspeed (EAS)
 TURBULENCE_LENGTH_M = 100.0   # gust correlation length near the ground
+MAX_SUBSTEP = 0.0025
+HAND_TILT_RATE = math.radians(60)   # rad/s, bench tilt by hand
+STALL_SHARPNESS = 50.0     # how abruptly a surface goes from attached flow to a flat plate
+PLATE_CN = 1.2             # normal-force coefficient of a surface broadside to the flow
 
 
 def air_density(alt_amsl, temp_offset_c=0.0):
@@ -22,8 +32,39 @@ def air_density(alt_amsl, temp_offset_c=0.0):
     t_std = 288.15 - 0.0065 * alt_amsl
     pressure = 101325.0 * (t_std / 288.15) ** 5.25588
     return pressure / (287.053 * (t_std + temp_offset_c))
-MAX_SUBSTEP = 0.0025
-HAND_TILT_RATE = math.radians(60)   # rad/s, bench tilt by hand
+
+
+class Surface:
+    """One lifting surface (or strip of one): wing, stabiliser or fin."""
+
+    def __init__(self, cfg):
+        self.name = cfg["name"]
+        self.pos = tuple(cfg["pos_m"])                   # aerodynamic centre, body axes, from the CG
+        self.vertical = cfg["orientation"] == "vertical"  # fin: force along y; otherwise along z
+        self.area = cfg["area_m2"]
+        self.aspect = cfg["aspect_ratio"]
+        self.incidence = cfg.get("incidence_rad", 0.0)
+        self.cl_alpha = cfg["cl_alpha"]
+        self.alpha_stall = cfg["alpha_stall_rad"]
+        self.cd0 = cfg["cd0"]
+        self.oswald = cfg.get("oswald", 0.8)
+        self.control = cfg.get("control")                 # "pitch", "yaw" or None
+        self.downwash = cfg.get("downwash", 0.0)          # d(epsilon)/d(alpha) of the wing wake here
+        slip = cfg.get("slipstream")
+        self.slip_motor = slip["motor"] if slip else None
+        self.slip_factor = slip["factor"] if slip else 0.0
+
+    def coefficients(self, a):
+        """Lift and drag coefficient at effective angle a (rad), any angle: linear to the stall, then a flat plate."""
+        a = math.atan2(math.sin(a), math.cos(a))
+        cl_lin = self.cl_alpha * a
+        e1 = math.exp(min(700.0, -STALL_SHARPNESS * (a - self.alpha_stall)))
+        e2 = math.exp(min(700.0, STALL_SHARPNESS * (a + self.alpha_stall)))
+        sigma = (1 + e1 + e2) / ((1 + e1) * (1 + e2))      # 0 attached, 1 separated
+        cl = (1 - sigma) * cl_lin + sigma * PLATE_CN * math.sin(a) * math.cos(a)
+        cd = (self.cd0 + (1 - sigma) * cl_lin ** 2 / (math.pi * self.oswald * self.aspect)
+              + sigma * PLATE_CN * math.sin(a) ** 2)
+        return cl, cd
 
 
 class Airframe:
@@ -31,17 +72,16 @@ class Airframe:
         self.mass = cfg["mass_kg"]
         i = cfg["inertia_kgm2"]
         self.inertia = (i["ixx"], i["iyy"], i["izz"])
-        w = cfg["wing"]
+        w = cfg["wing"]                                   # reference wing for coefficients
         self.area, self.span, self.chord = w["area_m2"], w["span_m"], w["chord_m"]
-        self.k_induced = 1.0 / (math.pi * w["oswald"] * self.span ** 2 / self.area)
-        self.aero = cfg["aero"]
+        self.surfaces = [Surface(s) for s in cfg["surfaces"]]
+        self.body_cda = tuple(cfg["body"]["drag_area_m2"])  # fuselage, nacelles, gimbal: along x, y, z
         self.tail = cfg["tail"]
         self.motors = cfg["motors"]
         self.motor_tau = cfg["motor_tau_s"]
         self.prop_pitch_speed = cfg["prop_pitch_speed_ms"]
         self.battery = cfg["battery"]
         self.ground = cfg["ground"]
-        self.slipstream = cfg.get("slipstream", {"factor": 0.0})
 
     @classmethod
     def load(cls, path):
@@ -49,34 +89,24 @@ class Airframe:
             return cls(json.load(f))
 
 
-def wing_coefficients(af, alpha):
-    """Lift and drag coefficient at angle of attack alpha (rad): linear lift blended into a flat plate past the stall."""
-    a = af.aero
-    cl_lin = a["cl0"] + a["cl_alpha"] * alpha
-    m, a0 = a["stall_sharpness"], a["alpha_stall_rad"]
-    e1, e2 = math.exp(-m * (alpha - a0)), math.exp(m * (alpha + a0))
-    sigma = (1 + e1 + e2) / ((1 + e1) * (1 + e2))
-    cl_plate = 2 * math.copysign(1.0, alpha) * math.sin(alpha) ** 2 * math.cos(alpha)
-    cl = (1 - sigma) * cl_lin + sigma * cl_plate
-    cd = a["cd0"] + af.k_induced * cl_lin ** 2 + sigma * 1.2 * math.sin(alpha) ** 2
-    return cl, cd
-
-
 def thrust_factor(af, airspeed):
     """Fraction of the static thrust left at this forward airspeed (zero at the propeller pitch speed)."""
     return max(0.0, 1.0 - max(0.0, airspeed) / af.prop_pitch_speed)
 
 
+PWM_MIN, PWM_TRIM, PWM_MAX = 1100, 1500, 1900   # ArduPilot SERVOn_MIN / TRIM / MAX defaults: full travel, motor stop
+
+
 def _servo_norm(pwm):
     if not pwm:
         return 0.0
-    return max(-1.0, min(1.0, (pwm - 1500) / 500.0))
+    return max(-1.0, min(1.0, (pwm - PWM_TRIM) / float(PWM_MAX - PWM_TRIM)))
 
 
 def _throttle_norm(pwm):
     if not pwm:
         return 0.0
-    return max(0.0, min(1.0, (pwm - 1000) / 1000.0))
+    return max(0.0, min(1.0, (pwm - PWM_MIN) / float(PWM_MAX - PWM_MIN)))
 
 
 def _lag(value, target, tau, dt):
@@ -103,96 +133,123 @@ class Aircraft:
 
     def reset(self, yaw=0.0):
         self.time = 0.0
-        self.pos = (0.0, 0.0, 0.0)
         self.vel = (0.0, 0.0, 0.0)
-        self.q = vec.q_from_euler(0.0, 0.0, yaw)
         self.omega = (0.0, 0.0, 0.0)
         self.motor_cmd = [0.0] * len(self.af.motors)
+        self.motor_thrust = [0.0] * len(self.af.motors)
         self.elevator = 0.0
         self.rudder = 0.0
         self.wind = (0.0, 0.0, 0.0)
         self.gust = (0.0, 0.0, 0.0)
-        self.rho = air_density(self.home_alt, self.temp_offset)
         self.soc = 1.0
         self.current = 0.0
-        self.voltage = self._ocv()
         self.accel_body = (0.0, 0.0, -GRAVITY)
         self.airspeed = 0.0
-        self.on_ground = True
         self.hand_tilt = None    # (roll, pitch) in rad while held on the ground, for bench tests
+        self._held = None        # attitude of the airframe in the hand (roll, pitch, yaw)
+        if self.af.ground["type"] == "contacts":
+            # standing on the contact points (the tail), lowest point just touching the ground
+            self.q = vec.q_from_euler(0.0, math.radians(self.af.ground.get("start_pitch_deg", 90.0)), yaw)
+            lowest = max(vec.body_to_earth(self.q, p)[2] for p in self.af.ground["contacts_m"])
+            self.pos = (0.0, 0.0, -lowest)
+        else:
+            self.q = vec.q_from_euler(0.0, 0.0, yaw)
+            self.pos = (0.0, 0.0, 0.0)
+        self.on_ground = True
+        self.rho = air_density(self.home_alt - self.pos[2], self.temp_offset)
+        self.voltage = self._ocv()
 
     # ---- battery
     def _ocv(self):
         cell = 3.3 + 0.9 * max(0.0, min(1.0, self.soc))     # resting LiPo cell: 3.3 V empty .. 4.2 V full
         return self.af.battery["cells"] * cell
 
-    # ---- forces and moments in body frame
-    def _aero(self, v_air_b):
-        a, af = self.af.aero, self.af
-        u, v, w = v_air_b
-        speed = vec.norm(v_air_b)
-        if speed < 0.5:
-            return (0.0, 0.0, 0.0), (0.0, 0.0, 0.0), speed
-        alpha = math.atan2(w, u)
-        beta = math.asin(max(-1.0, min(1.0, v / speed)))
-        p, q, r = self.omega
-        ph, qh, rh = p * af.span / (2 * speed), q * af.chord / (2 * speed), r * af.span / (2 * speed)
+    # ---- forces and moments in body axes, about the CG
+    def _forces(self, v_air_b):
+        af = self.af
+        self.airspeed = vec.norm(v_air_b)
+        fx = fy = fz = mx = my = mz = 0.0
 
-        cl, cd = wing_coefficients(af, alpha)
-        cy = a["cy_beta"] * beta + a["cy_dr"] * self.rudder
-        c_roll = a["cl_beta"] * beta + a["cl_p"] * ph + a["cl_r"] * rh + a["cl_dr"] * self.rudder
-        c_pitch = a["cm0"] + a["cm_alpha"] * alpha + a["cm_q"] * qh + a["cm_de"] * self.elevator
-        c_yaw = a["cn_beta"] * beta + a["cn_p"] * ph + a["cn_r"] * rh + a["cn_dr"] * self.rudder
-
-        qs = 0.5 * self.rho * speed * speed * af.area
-        force = (qs * (-cd * math.cos(alpha) + cl * math.sin(alpha)),
-                 qs * cy,
-                 qs * (-cd * math.sin(alpha) - cl * math.cos(alpha)))
-        moment = (qs * af.span * c_roll, qs * af.chord * c_pitch, qs * af.span * c_yaw)
-        return force, moment, speed
-
-    def _thrust(self, v_air_b):
-        fx = mx = my = mz = 0.0
-        current = 0.0
-        speed_factor = thrust_factor(self.af, v_air_b[0]) * self.rho / RHO   # props push less in thin air
-        self.motor_thrust = []
-        for m, u in zip(self.af.motors, self.motor_cmd):
-            t = m["thrust_max_n"] * m.get("efficiency", 1.0) * u * u * speed_factor
-            self.motor_thrust.append(t)
+        # propellers: thrust along x, reaction torque (a prop turning clockwise seen from behind, spin +1,
+        # rolls the airframe left), and the far-wake velocity increase that blows the surfaces behind them
+        thrust_scale = thrust_factor(af, v_air_b[0]) * self.rho / RHO     # props push less in thin air
+        inflow = max(0.0, v_air_b[0])
+        wake = []
+        self.current = af.battery.get("avionics_current_a", 0.0)   # FC, receiver, GPS, servos at rest
+        for i, (m, u) in enumerate(zip(af.motors, self.motor_cmd)):
+            t = m["thrust_max_n"] * u * u * thrust_scale
+            self.motor_thrust[i] = t
             fx += t
-            # reaction torque: a prop turning clockwise seen from behind (spin +1) rolls the airframe left
             mx += -m.get("spin", 0) * m.get("torque_per_thrust_m", 0.0) * t
             my += m.get("z_m", 0.0) * t
             mz += -m["y_m"] * t
-            current += m["current_max_a"] * u ** 3 * self.rho / RHO
-        return (fx, 0.0, 0.0), (mx, my, mz), current
-
-    def _slipstream(self, v_air_b):
-        """Extra lift and drag of the wing sections in each propeller's slipstream (momentum theory)."""
-        k = self.af.slipstream.get("factor", 0.0)
-        if k <= 0.0:
-            return (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)
-        u, _, w = v_air_b
-        speed = max(0.0, u)
-        alpha = math.atan2(w, u) if vec.norm(v_air_b) > 0.5 else 0.0
-        cl, _ = wing_coefficients(self.af, alpha)
-        cd = self.af.slipstream.get("cd", 0.0)
-        fx = fz = mx = mz = 0.0
-        for m, t in zip(self.af.motors, self.motor_thrust):
-            span = m.get("blown_span_m", 0.0)
-            if span <= 0.0 or t <= 0.0:
-                continue
+            self.current += m["current_max_a"] * u ** 3 * self.rho / RHO
             disc = math.pi * m["prop_diameter_m"] ** 2 / 4
-            far = math.sqrt(speed * speed + 2 * t / (self.rho * disc))  # fully developed slipstream
-            v_wing = speed + k * (far - speed)                          # not yet fully accelerated at the wing
-            dq = 0.5 * self.rho * (v_wing * v_wing - speed * speed)
-            area = span * self.af.chord
-            lift, drag = dq * area * cl, dq * area * cd
-            fx -= drag
-            fz -= lift
-            mx += -m["y_m"] * lift          # more lift on the left wing (y < 0) rolls right
-            mz += m["y_m"] * drag
-        return (fx, 0.0, fz), (mx, 0.0, mz)
+            wake.append(math.sqrt(inflow * inflow + 2 * t / (self.rho * disc)) - inflow)
+
+        # lifting surfaces, each with the air it meets
+        alpha_body = math.atan2(v_air_b[2], v_air_b[0]) if self.airspeed > 0.5 else 0.0
+        p, q, r = self.omega
+        for s in af.surfaces:
+            x, y, z = s.pos
+            vx = v_air_b[0] + q * z - r * y
+            vy = v_air_b[1] + r * x - p * z
+            vz = v_air_b[2] + p * y - q * x
+            if s.slip_motor is not None:
+                vx += s.slip_factor * wake[s.slip_motor]
+            vn = vy if s.vertical else vz
+            v2 = vx * vx + vn * vn
+            if v2 < 0.01:
+                continue
+            flow = math.atan2(vn, vx)
+            a = flow + s.incidence
+            if s.vertical:
+                if s.control == "yaw":
+                    a += self.rudder           # nose right: the fins push the tail left
+            else:
+                a -= s.downwash * max(-0.25, min(0.25, alpha_body))
+                if s.control == "pitch":
+                    a -= self.elevator         # nose up: the stabiliser pushes the tail down
+            cl, cd = s.coefficients(a)
+            qs = 0.5 * self.rho * v2 * s.area
+            ft = qs * (cl * math.sin(flow) - cd * math.cos(flow))       # along x
+            fn = qs * (-cl * math.cos(flow) - cd * math.sin(flow))      # along the surface normal (y or z)
+            sfy, sfz = (fn, 0.0) if s.vertical else (0.0, fn)
+            fx += ft
+            fy += sfy
+            fz += sfz
+            mx += y * sfz - z * sfy
+            my += z * ft - x * sfz
+            mz += x * sfy - y * ft
+
+        # fuselage, nacelles, gimbal: drag only, along each axis
+        k = -0.5 * self.rho * self.airspeed
+        fx += k * af.body_cda[0] * v_air_b[0]
+        fy += k * af.body_cda[1] * v_air_b[1]
+        fz += k * af.body_cda[2] * v_air_b[2]
+        return (fx, fy, fz), (mx, my, mz)
+
+    def _contacts(self):
+        """Ground reaction at the contact points: springs with damping and friction. Returns body force, moment."""
+        g = self.af.ground
+        k, c, mu = g["stiffness_n_m"], g["damping_ns_m"], g["friction"]
+        force, moment = (0.0, 0.0, 0.0), (0.0, 0.0, 0.0)
+        touching = False
+        for p_b in g["contacts_m"]:
+            r_e = vec.body_to_earth(self.q, p_b)
+            depth = self.pos[2] + r_e[2]
+            if depth <= 0.0:
+                continue
+            touching = True
+            v_p = vec.add(self.vel, vec.body_to_earth(self.q, vec.cross(self.omega, p_b)))
+            normal = max(0.0, k * depth + c * v_p[2])      # v_p[2] > 0: still sinking in
+            slide = math.hypot(v_p[0], v_p[1])
+            grip = mu * normal / (slide + 0.05)             # Coulomb friction, smoothed near standstill
+            f_b = vec.earth_to_body(self.q, (-grip * v_p[0], -grip * v_p[1], -normal))
+            force = vec.add(force, f_b)
+            moment = vec.add(moment, vec.cross(p_b, f_b))
+        self.on_ground = touching
+        return force, moment
 
     # ---- integration
     def step(self, dt, pwm):
@@ -229,24 +286,25 @@ class Aircraft:
         af = self.af
         self._update_air(h)
         v_air_b = vec.earth_to_body(self.q, vec.sub(self.vel, vec.add(self.wind, self.gust)))
-        f_aero, m_aero, self.airspeed = self._aero(v_air_b)
-        f_thr, m_thr, self.current = self._thrust(v_air_b)
-        f_slip, m_slip = self._slipstream(v_air_b)
-        force_b = vec.add(vec.add(f_aero, f_thr), f_slip)
-        moment_b = vec.add(vec.add(m_aero, m_thr), m_slip)
+        force_b, moment_b = self._forces(v_air_b)
+        contacts = af.ground["type"] == "contacts"
+        if contacts:
+            f_c, m_c = self._contacts()
+            force_b, moment_b = vec.add(force_b, f_c), vec.add(moment_b, m_c)
 
         accel_e = vec.add(vec.scale(vec.body_to_earth(self.q, force_b), 1.0 / af.mass), (0.0, 0.0, GRAVITY))
 
-        # ground contact: wheels on a flat runway at down = 0
-        on_ground = self.pos[2] >= 0.0 and accel_e[2] >= 0.0
-        if on_ground:
-            accel_e = (accel_e[0], accel_e[1], 0.0)
-            normal = af.mass * (vec.body_to_earth(self.q, force_b)[2] / af.mass + GRAVITY)
-            hv = (self.vel[0], self.vel[1])
-            hs = math.hypot(*hv)
-            if hs > 0.01:
-                fr = af.ground["rolling_friction"] * normal / af.mass
-                accel_e = (accel_e[0] - fr * hv[0] / hs, accel_e[1] - fr * hv[1] / hs, 0.0)
+        if not contacts:
+            # ground contact: wheels on a flat runway at down = 0
+            on_ground = self.pos[2] >= 0.0 and accel_e[2] >= 0.0
+            if on_ground:
+                accel_e = (accel_e[0], accel_e[1], 0.0)
+                normal = af.mass * (vec.body_to_earth(self.q, force_b)[2] / af.mass + GRAVITY)
+                hv = (self.vel[0], self.vel[1])
+                hs = math.hypot(*hv)
+                if hs > 0.01:
+                    fr = af.ground["rolling_friction"] * normal / af.mass
+                    accel_e = (accel_e[0] - fr * hv[0] / hs, accel_e[1] - fr * hv[1] / hs, 0.0)
         self.vel = vec.add(self.vel, vec.scale(accel_e, h))
         self.pos = vec.add(self.pos, vec.scale(self.vel, h))
 
@@ -259,10 +317,11 @@ class Aircraft:
                       r + h * (n - (iyy - ixx) * p * q) / izz)
         self.q = vec.q_normalize(vec.add4(self.q, vec.q_mul(self.q, (0.0, *self.omega)), 0.5 * h))
 
-        if self.pos[2] >= 0.0:
-            self._ground_constraint(h)
-        else:
-            self.on_ground = False
+        if not contacts:
+            if self.pos[2] >= 0.0:
+                self._ground_constraint(h)
+            else:
+                self.on_ground = False
 
         # battery
         self.soc = max(0.0, self.soc - self.current * h / 3600.0 / (af.battery["capacity_mah"] / 1000.0))
@@ -276,15 +335,23 @@ class Aircraft:
         roll, pitch, yaw = vec.q_to_euler(self.q)
         p, q, r = self.omega
         if self.hand_tilt is not None:          # someone tilts the airframe by hand on the bench
-            # rotate smoothly with matching body rates, so the gyros (and the EKF) see the motion
+            # rotate smoothly with matching body rates, so the gyros (and the EKF) see the motion; the hand
+            # keeps its own attitude, so nothing the integrator did in between leaks into the gyro rates
+            if self._held is None:
+                self._held = (roll, pitch, yaw)
+            h_roll, h_pitch, h_yaw = self._held
             step = HAND_TILT_RATE * h
-            new_roll = roll + max(-step, min(step, self.hand_tilt[0] - roll))
-            new_pitch = pitch + max(-step, min(step, self.hand_tilt[1] - pitch))
-            self.q = vec.q_from_euler(new_roll, new_pitch, yaw)
-            self.omega = ((new_roll - roll) / h, (new_pitch - pitch) / h, 0.0)
+            new_roll = h_roll + max(-step, min(step, self.hand_tilt[0] - h_roll))
+            new_pitch = h_pitch + max(-step, min(step, self.hand_tilt[1] - h_pitch))
+            self._held = (new_roll, new_pitch, h_yaw)
+            self.q = vec.q_from_euler(new_roll, new_pitch, h_yaw)
+            self.omega = ((new_roll - h_roll) / h, (new_pitch - h_pitch) / h, 0.0)
             self.vel = (0.0, 0.0, 0.0)
             if self.hand_tilt == (0.0, 0.0) and abs(new_roll) < 1e-3 and abs(new_pitch) < 1e-3:
-                self.hand_tilt = None           # released level: back on the wheels
+                self.hand_tilt = None           # released level: back on the wheels, at rest
+                self._held = None
+                self.q = vec.q_from_euler(0.0, 0.0, h_yaw)
+                self.omega = (0.0, 0.0, 0.0)
             return
         if pitch < 0.0:
             pitch, q = 0.0, max(0.0, q)

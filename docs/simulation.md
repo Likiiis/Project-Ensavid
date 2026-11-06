@@ -80,66 +80,61 @@ Parametry: `params/baseline.param` + profil + `sim/sitl.param` (tylko różnice 
 
 ## Model płatowca: `sim/airframe.json`
 
-Geometria pochodzi z modelu CAD (`_source`), współczynniki aerodynamiczne i masa to **szacunki** (pole `_estimates`).
-Po zbudowaniu i zważeniu płatowca podmień je na zmierzone. Najważniejsze, w kolejności wpływu na wynik:
+Model jest **złożony z części**. Każda powierzchnia nośna jest liczona osobno, z powietrzem, które naprawdę do niej dochodzi:
 
-| Parametr | Znaczenie | Jak zdobyć |
+| Część (`surfaces`) | Ile | Co widzi |
 |---|---|---|
-| `aero.cl_beta` | przechył od ślizgu (wznios); **jedyne źródło przechyłu** w tym samolocie | geometria skrzydła (kąt wzniosu), XFLR5/AVL |
-| `aero.cn_dr`, `tail.yaw_max_rad` | skuteczność ogona w osi yaw | wymiary ogona, wychylenie |
-| `motors[].y_m`, `thrust_max_n`, `current_max_a` | ramię i ciąg silników → moment od różnicy ciągu | pomiar na wadze ciągu z wattomierzem |
-| `mass_kg`, `inertia_kgm2` | masa i bezwładność | waga; bezwładność z CAD lub wahadła |
-| `wing`, `aero.cl*`, `cd0`, `cm*` | aerodynamika skrzydła i stateczność podłużna | XFLR5/AVL, środek ciężkości |
+| skrzydło | 3 pasy na stronę: przy kadłubie, za śmigłem (0,9 × średnica śmigła minus gondola), zewnętrzny | ruch samolotu + obrót (ω × r); pas za śmigłem także strumień śmigła (75 % przyrostu prędkości, śmigło jest tuż przed krawędzią natarcia) |
+| statecznik poziomy (część ogona na przegubie) | 2 pasy na stronę: wewnętrzny i zewnętrzny w strumieniu śmigła | jw. + odchylenie strugi za skrzydłem (`downwash`); wychylenie ogona w pitch zmienia jego kąt |
+| płetwy (usterzenie H) | 2, na ±178 mm, prawie całe w strumieniu śmigła | jw.; wychylenie ogona w yaw zmienia ich kąt |
+| kadłub, gondole, przegub | opór w trzech osiach (`body.drag_area_m2`) | przepływ wzdłuż i w poprzek |
+
+Dla każdej części liczony jest jej własny kąt natarcia z lokalnej prędkości, z niego współczynnik siły nośnej (liniowo do
+przeciągnięcia, potem płaska płyta: działa przy każdym kącie, także 90° w zawisie i przy opływie od tyłu) i oporu
+(profilowy + indukowany z wydłużenia), a siły i momenty sumują się względem środka ciężkości. Tłumienie we wszystkich osiach,
+stateczność, skuteczność ogona i przechył od różnicy ciągu wynikają z tego same, nie są osobnymi liczbami.
+Do tego silniki: ciąg, moment reakcyjny przeciwbieżnych śmigieł i prędkość ich strumienia (teoria pędu), która zasila
+powierzchnie za nimi. W zawisie tailsittera to strumień na ogonie daje sterowanie.
+
+Ziemia (`ground.type`): `runway` (koła na pasie, klasyczny start; obecne testy) albo `contacts`: samolot stoi pionowo na ogonie,
+na końcówkach płetw i końcu stożka (sprężyny z tłumieniem i tarciem). Z CAD: stożek wystaje 10 mm poza płetwy, przez co
+samolot przechyla się o ok. 8° i przewraca (w osi pochylania podstawa ma tylko ±70 mm przy środku ciężkości ok. 0,53 m nad
+ziemią). Model przyjmuje stożek równo z płetwami.
+
+Geometria pochodzi z modelu CAD (`_source`). Nachylenia krzywych nośnych, przeciągnięcie, opory, masa (1,45 kg), bezwładność,
+współczynniki strumienia i silniki to **szacunki** (pole `_estimates`). Silniki w modelu to **wymaganie** dla nowych
+(1,15 kgf na silnik na 3S ze śmigłem 8"), nie obecne A2212.
 
 ## Charakterystyki aerodynamiczne
 
-Model aerodynamiczny to klasyczne pochodne stateczności (jak w AVL), wszystkie bezwymiarowe, odniesione do powierzchni,
-rozpiętości i cięciwy skrzydła:
-
-| Grupa | Współczynniki w `aero` | Co opisują |
-|---|---|---|
-| siła nośna | `cl0`, `cl_alpha`, `alpha_stall_rad`, `stall_sharpness` | liniowo do przeciągnięcia (ok. 15°), potem płynne przejście w płaską płytę |
-| opór | `cd0` + indukowany z wydłużenia i `wing.oswald` + opór za przeciągnięciem | biegunowa |
-| pochylenie | `cm0`, `cm_alpha` (stateczność), `cm_q` (tłumienie), `cm_de` (ogon w osi pitch) | trym i stateczność podłużna |
-| odchylenie | `cn_beta` (stateczność kierunkowa), `cn_r` (tłumienie), `cn_p`, `cn_dr` (ogon w osi yaw) | jak skręca ogon |
-| przechylenie | `cl_beta` (wznios), `cl_p` (tłumienie), `cl_r`, `cl_dr` | jedyna droga do przechyłu bez lotek |
-| siła boczna | `cy_beta`, `cy_dr` | ślizg |
-
-Co z nich wynika, liczone tymi samymi wzorami, którymi lata symulacja:
 ```
-python -m ensavid.sim.aero      # biegunowa, przeciągnięcie, doskonałość, trym, tabela lotu poziomego, kontrola AIRSPEED_*
+python -m ensavid.sim.aero      # biegunowa z trymem, przeciągnięcie, doskonałość, tabela lotu poziomego, pochodne, kontrola AIRSPEED_*
 ```
-Na geometrii z modelu CAD (`Drone_assembly_hullA_v2`: skrzydło 0,9 × 0,18 m, NACA 0015, bez wzniosu, silniki ±152 mm)
-i założonej masie 1,4 kg (wydruki z LW-PLA; z PLA wyszłoby ok. 2,3 kg):
+Raport liczy wszystko tym samym modelem sił, którym lata symulacja (suma części, bez strumienia śmigła), z trymem sterem
+wysokości. Na obecnych danych:
 
 | Wielkość | Wartość |
 |---|---|
-| obciążenie powierzchni, wydłużenie | 86 g/dm², 5,0 |
-| CLmax / prędkość przeciągnięcia | 0,93, **12,2 m/s** |
-| najlepsza doskonałość | 8,8 przy 14,2 m/s; minimalne opadanie 1,5 m/s przy 12,8 m/s |
-| trym przy ogonie w neutrum | 16,2 m/s, zapas stateczności ok. 10 % cięciwy (zakłada wyważony samolot) |
-| ciąg statyczny / ciężar | 14 N / 13,7 N = 1,02 (śmigła 8") |
-| lot poziomy | 15 m/s przy 57 % gazu (ok. 5 A), 17 m/s przy 68 % (9 A), **maks. ok. 19,8 m/s** |
-| wznoszenie na pełnym gazie | ok. 3,6 m/s przy 15 m/s |
+| obciążenie powierzchni, wydłużenie | 90 g/dm², 5,0 |
+| CLmax z trymem / prędkość przeciągnięcia | 0,83, **13,1 m/s** |
+| najlepsza doskonałość | 9,1 przy 14,6 m/s |
+| zapas stateczności | 17 % cięciwy (środek ciężkości na 27 % cięciwy, założony) |
+| trym przy ogonie w neutrum | 25 m/s: w wolniejszym locie ogon jest stale wychylony w górę (zaklinowanie skrzydła 2,9°, statecznik 0°) |
+| ciąg / ciężar (wymagane silniki) | 23 N / 14,2 N = 1,62 |
+| lot poziomy | 16 m/s przy 43 % gazu (4 A), 18 m/s przy 50 % (7 A), **maks. ok. 23 m/s** |
 
-Tabelę sprawdza lot w samym modelu (stały gaz, wysokość trzymana sterem): 57 % → 15,0 m/s, 68 % → 17,1 m/s, 87 % → 19,0 m/s.
+Pochodne stateczności wynikające z modelu (przy 16 m/s, na radian): `cl_alpha` 4,75, `cm_alpha` −0,85, `cm_q` −7,9, `cm_de` 1,52,
+`cn_beta` 0,18, `cn_dr` 0,18, `cy_beta` −0,87, **`cl_beta` 0** (brak wzniosu), `cl_p` −0,65, `cl_r` 0,12, `cn_r` −0,19.
+To zastępuje wcześniejsze ręczne szacunki całego samolotu; porównanie z VSPAERO/AVL pokaże, ile są warte.
 
-Przechył: skrzydło nie ma wzniosu, więc ślizg prawie nie przechyla samolotu (`cl_beta` ≈ 0). Przechył dają w modelu:
-strumień śmigła nadmuchujący skrzydło za silnikiem (więcej gazu po jednej stronie = więcej siły nośnej po tej stronie),
-moment reakcyjny przeciwbieżnych śmigieł oraz prędkość kątowa odchylania (`cl_r`: w skręcie zewnętrzne skrzydło leci szybciej).
-Dlatego kierunki obrotu silników są ustalone (`docs/wiring.md`, sekcja 7), a różnica ciągu działa w tym samolocie jak lotki.
+Przechył: ślizg nie przechyla samolotu. Przechył dają strumień śmigła na skrzydle (więcej gazu po jednej stronie = więcej siły
+nośnej po tej stronie), moment reakcyjny przeciwbieżnych śmigieł i prędkość kątowa odchylania (w skręcie zewnętrzne skrzydło
+leci szybciej). Dlatego kierunki obrotu silników są ustalone (`docs/wiring.md`, sekcja 7).
 
-Wnioski dla ArduPlane: domyślne prędkości nie pasują. `AIRSPEED_MIN` 9 m/s jest poniżej przeciągnięcia, `AIRSPEED_CRUISE`
-12 m/s nie da się utrzymać w locie poziomym, `AIRSPEED_MAX` 22 m/s jest nieosiągalne. Użyteczny zakres prędkości to ok. 15–19 m/s,
-więc baseline ustawia 15 / 16 / 19 m/s i `TRIM_THROTTLE` 60 %. Raport nadal ostrzega, że `AIRSPEED_MAX` jest mniej niż 1,5 × `AIRSPEED_MIN`:
-zakres prędkości tego płatowca jest po prostu wąski (małe skrzydło, śmigła do 8"), co ogranicza zapas TECS na trzymanie wysokości.
-**Masa decyduje o wszystkim**: przeciągnięcie rośnie z pierwiastkiem masy, przy ok. 2,3 kg (wydruki z PLA) byłoby ok. 15,6 m/s
-i zakresu prędkości praktycznie by nie było. Po zważeniu wpisz masę do `sim/airframe.json` i uruchom raport ponownie.
-
-Skąd prawdziwe liczby: geometria (rozpiętość, cięciwy, profil, wznios, ogon, środek ciężkości) → XFLR5 lub AVL daje
-pochodne stateczności i biegunową; waga ciągu z wattomierzem daje `thrust_max_n`, `current_max_a` i prędkość skoku śmigła
-(`prop_pitch_speed_ms`, ok. skok × obroty pod obciążeniem). Po podmianie liczb w `sim/airframe.json` uruchom ponownie
-`python -m ensavid.sim.aero` i `tools/check.sh --sitl`.
+Prędkości w baseline (16 / 18 / 21 m/s, `TRIM_THROTTLE` 50 %) wynikają z tego raportu dla wymaganych silników.
+Raport ostrzega, że `AIRSPEED_MAX` jest mniej niż 1,5 × `AIRSPEED_MIN`: zakres prędkości jest wąski (małe skrzydło).
+**Masa decyduje o wszystkim**: przeciągnięcie rośnie z pierwiastkiem masy. Po zważeniu wpisz masę do `sim/airframe.json`
+i uruchom raport ponownie.
 
 ## Powietrze
 
@@ -157,19 +152,20 @@ Przeciągnięcie wypada zawsze przy tej samej EAS, więc `AIRSPEED_MIN` chroni n
 
 | Warunki | gęstość | ciąg / ciężar | maks. lot poziomy (EAS) |
 |---|---|---|---|
-| zima, 100 m n.p.m., −11 °C | 108 % | 1,11 | 20,7 m/s |
-| norma, poziom morza, 15 °C | 100 % | 1,02 | 19,8 m/s |
-| lato, 200 m n.p.m., 32 °C | 92 % | 0,94 | 18,9 m/s |
+| zima, 100 m n.p.m., −11 °C | 108 % | 1,75 | 24,2 m/s |
+| norma, poziom morza, 15 °C | 100 % | 1,62 | 23,2 m/s |
+| lato, 200 m n.p.m., 32 °C | 92 % | 1,49 | 22,2 m/s |
 
-Stąd `AIRSPEED_MAX` 18 m/s w baseline. Przeliczenie dla innych warunków: `python -m ensavid.sim.aero --alt 200 --temp-offset 17`.
-Prędkość względem ziemi (start, lądowanie, rzut z ręki) rośnie w rzadkim powietrzu: przeciągnięcie 12,2 m/s EAS to 12,7 m/s
-prędkości rzeczywistej w upale.
+(z wymaganymi silnikami). Stąd `AIRSPEED_MAX` 21 m/s w baseline. Dla tailsittera ważniejszy jest ciąg do ciężaru w zawisie:
+w upał spada z 1,62 do 1,49. Przeliczenie dla innych warunków: `python -m ensavid.sim.aero --alt 200 --temp-offset 17`.
+Prędkość względem ziemi rośnie w rzadkim powietrzu: przeciągnięcie 13,1 m/s EAS to 13,6 m/s prędkości rzeczywistej w upale.
 
 Wcześniej model liczył zawsze z gęstością na poziomie morza, a SITL przeliczał pitot dla 584 m. Autopilot widział wtedy
 prędkość o ok. 3 % mniejszą od tej, którą „czuł” model. Teraz obie strony używają tej samej atmosfery; przy temperaturze innej
 niż wzorcowa model tak koryguje prędkość wysyłaną do SITL, żeby odczyt pitota odpowiadał prawdziwemu ciśnieniu dynamicznemu.
 
-W wietrze i porywach (misja AUTO, test `pytest -m sitl -k wind`):
+W wietrze i porywach (misja AUTO, test `pytest -m sitl -k wind`; tabela zmierzona jeszcze na poprzedniej wersji modelu:
+współczynniki całego samolotu, silniki A2212, prędkości 15/16/18 m/s; do powtórzenia w konfiguracji VTOL):
 
 | Powietrze | czas misji | błąd przechyłu RMS | min. prędkość (EAS) |
 |---|---|---|---|
@@ -201,7 +197,8 @@ tools/check.sh --sitl   # wszystko naraz (nie ma CI na GitHubie, uruchamiaj prze
 ## Co symulacja już wykazała
 
 - Przechył przez ogon i różnicę ciągu działa w modelu: FBWA trzyma zadany przechył do `ROLL_LIMIT_DEG` (30°), RTL wraca nad start.
-- **Strojenie przechyłu na płatowcu z CAD** (misja AUTO, błąd przechyłu RMS względem zadanego):
+- **Strojenie przechyłu na płatowcu z CAD** (misja AUTO, błąd przechyłu RMS względem zadanego; zmierzone na poprzedniej wersji
+  modelu, przed modelem z części i wymaganymi silnikami):
 
   | Ustawienia | błąd RMS | uwagi |
   |---|---|---|
@@ -220,9 +217,11 @@ tools/check.sh --sitl   # wszystko naraz (nie ma CI na GitHubie, uruchamiaj prze
   Co gorsze, gdy pilot wyszedł z tego RTL, później **naprawdę** pusty pakiet nie wywołał już żadnego alarmu. Z kompensacją spadku (`=1`)
   fałszywego alarmu nie ma, a prawdziwe rozładowanie daje failsafe po `BATT_LOW_TIMER` (10 s) → RTL. Test: `pytest -m sitl -k battery`.
   Warunek: kompensacja liczy opór pakietu z pomiaru prądu, więc `BATT_AMP_PERVLT` musi być skalibrowany (`docs/bring-up.md`).
-  Pomiar powyżej był na wcześniejszym układzie z 4 silnikami. Przy 2 silnikach to samo wznoszenie bierze ok. 22 A i napięcie spada
-  do ok. 10,8 V: fałszywego alarmu nie ma już przy żadnym ustawieniu, ale zapas do `BATT_LOW_VOLT` (10,5 V) to tylko 0,3 V
-  (większe śmigło, zimny albo zużyty pakiet), więc `=1` zostaje.
+  Pomiar powyżej był na wcześniejszym układzie z 4 silnikami (45 A). Z silnikami wymaganymi dla tailsittera pełny gaz to ok. 53 A
+  i pół pakietu spada pod obciążeniem do ok. 9,8 V, czyli poniżej `BATT_LOW_VOLT` (10,5 V): bez kompensacji alarm byłby pewny.
+  ArduPilot uczy się oporu pakietu ze zmian prądu, licząc od chwili, gdy prąd jest większy od zera. Model ma dlatego stały pobór
+  elektroniki 0,4 A (FC, odbiornik, GPS, serwa): bez niego estymator startował dopiero przy 53 A, nie widział napięcia
+  spoczynkowego i kompensacja nie działała (fałszywy alarm w SITL, którego na prawdziwym sprzęcie by nie było).
 
 ## Ograniczenia modelu
 

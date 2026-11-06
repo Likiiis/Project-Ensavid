@@ -46,6 +46,8 @@ sim/run_sitl.sh laptop    # sterowanie z laptopa: brak odbiornika RC, SERIAL1 wy
 - Powietrze na ten sam port: `{"wind": [0, 6, 0]}` (m/s, N/E/D, kierunek ruchu powietrza: tu na wschód), `{"turbulence": 1.5}`
   (porywy, m/s), `{"temperature_offset": 15}` (°C ponad atmosferę wzorcową). Od startu: `SIM_AIR="--wind 0 6 0 --turbulence 1.5"
   sim/run_sitl.sh pilot`. Szczegóły w sekcji „Powietrze”.
+- Zapis stanu modelu do analizy: `SIM_AIR="--trace /tmp/trace.txt"`: co 20 ms czasu symulacji wiersz z czasem, serwami 1–6,
+  pozycją, kątami, prędkościami obrotu, prędkością, odczytem pitota i ciągiem silników (nagłówek w pierwszej linii).
 - SITL nie reaguje na SIGTERM; zatrzymanie: Ctrl+C w terminalu lub `kill -9`. Skrypt odmawia startu, gdy port 5760 jest zajęty,
   i podaje PID starego SITL.
 
@@ -99,7 +101,8 @@ powierzchnie za nimi. W zawisie tailsittera to strumień na ogonie daje sterowan
 Ziemia (`ground.type`): `runway` (koła na pasie, klasyczny start; obecne testy) albo `contacts`: samolot stoi pionowo na ogonie,
 na końcówkach płetw i końcu stożka (sprężyny z tłumieniem i tarciem). Z CAD: stożek wystaje 10 mm poza płetwy, przez co
 samolot przechyla się o ok. 8° i przewraca (w osi pochylania podstawa ma tylko ±70 mm przy środku ciężkości ok. 0,53 m nad
-ziemią). Model przyjmuje stożek równo z płetwami.
+ziemią). Model przyjmuje stożek równo z płetwami. Gdy samolot się przewróci, kładzie się na końcówkach skrzydła, krawędziach
+płetw i nosie (dodatkowe punkty styku), zamiast zapadać się w ziemię.
 
 Geometria pochodzi z modelu CAD (`_source`). Nachylenia krzywych nośnych, przeciągnięcie, opory, masa (1,45 kg), bezwładność,
 współczynniki strumienia i silniki to **szacunki** (pole `_estimates`). Silniki w modelu to **wymaganie** dla nowych
@@ -144,7 +147,7 @@ i uruchom raport ponownie.
 | wysokość lotniska | z `SITL_HOME` (domyślnie lotnisko testowe ArduPilota, 584 m n.p.m., gęstość 1,158 kg/m³, czyli 95 % normy) | Twoje lotnisko: ustaw `SITL_HOME=lat,lon,wysokość_n.p.m.,kurs` |
 | wiatr | stały wektor | zmienny, słabnie przy ziemi |
 | porywy | turbulencja: losowe porywy o zadanej sile (odchylenie standardowe na oś), skorelowane na ok. 100 m (proces Gaussa–Markowa, uproszczony model Drydena) | turbulencja, termika, rotory za przeszkodami |
-| pitot | czysty odczyt ciśnienia dynamicznego (plus szum SITL) | błąd ustawienia i kalibracji (`ARSPD_RATIO`), szum |
+| pitot | ciśnienie dynamiczne od nosa (plus szum SITL): dokładnie do 20° od osi, dalej coraz mniej, zero przy 90° i dla przepływu od tyłu (to samo prawo co w modelach ArduPilota). W zawisie tailsittera powietrze idzie z boku lub od ogona, więc pitot pokazuje ok. 0 | błąd ustawienia i kalibracji (`ARSPD_RATIO`), szum |
 
 Jak to widzi autopilot: pitot mierzy ciśnienie dynamiczne, czyli **prędkość równoważną (EAS)**, i w EAS są `AIRSPEED_*`.
 Przeciągnięcie wypada zawsze przy tej samej EAS, więc `AIRSPEED_MIN` chroni niezależnie od pogody. Rzadsze powietrze

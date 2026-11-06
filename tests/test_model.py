@@ -145,8 +145,16 @@ def test_pitot_reading_matches_dynamic_pressure_on_a_hot_day():
         sent = ac.json_state()["airspeed"]
         alt = 300.0 - ac.pos[2]
         eas_sitl = sent * math.sqrt(air_density(alt) / RHO)         # what SITL turns it into (standard atmosphere)
-        eas_true = ac.airspeed * math.sqrt(ac.rho / RHO)            # what the real pitot would measure
+        eas_true = ac.pitot * math.sqrt(ac.rho / RHO)               # what the real pitot would measure
         assert abs(eas_sitl - eas_true) < 1e-6
+
+
+def test_pitot_reads_only_air_from_the_nose():
+    from ensavid.sim.model import pitot_factor
+    assert pitot_factor((20.0, 0.0, 3.0)) == 1.0                     # cruise, a few degrees of alpha
+    assert pitot_factor((0.0, 0.0, 5.0)) < 1e-9                      # hover: air from below the nose
+    assert pitot_factor((-5.0, 0.0, 0.0)) == 0.0                     # flying backwards
+    assert 0.0 < pitot_factor((10.0, 0.0, 10.0)) < 1.0               # 45 deg off the nose: reads low
 
 
 def test_turbulence_has_the_requested_strength():

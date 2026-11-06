@@ -89,6 +89,19 @@ class Airframe:
             return cls(json.load(f))
 
 
+def pitot_factor(v_air_b):
+    """Share of the airspeed a pitot tube along the nose reads (same law as ArduPilot's own SITL models):
+    exact up to 20 deg off the nose, then falling to zero at 90 deg, nothing for flow from behind.
+    A tailsitter in the hover has the air coming from above or below the nose, so its pitot reads ~0."""
+    off = math.atan2(math.hypot(v_air_b[1], v_air_b[2]), v_air_b[0])
+    if off > math.pi / 2:
+        return 0.0
+    lim = math.radians(20)
+    if off <= lim:
+        return 1.0
+    return math.cos((off - lim) * (math.pi / 2) / (math.pi / 2 - lim))
+
+
 def thrust_factor(af, airspeed):
     """Fraction of the static thrust left at this forward airspeed (zero at the propeller pitch speed)."""
     return max(0.0, 1.0 - max(0.0, airspeed) / af.prop_pitch_speed)
@@ -145,6 +158,7 @@ class Aircraft:
         self.current = 0.0
         self.accel_body = (0.0, 0.0, -GRAVITY)
         self.airspeed = 0.0
+        self.pitot = 0.0         # what the nose pitot sees (true airspeed, flow angle losses applied)
         self.hand_tilt = None    # (roll, pitch) in rad while held on the ground, for bench tests
         self._held = None        # attitude of the airframe in the hand (roll, pitch, yaw)
         if self.af.ground["type"] == "contacts":
@@ -168,6 +182,7 @@ class Aircraft:
     def _forces(self, v_air_b):
         af = self.af
         self.airspeed = vec.norm(v_air_b)
+        self.pitot = self.airspeed * pitot_factor(v_air_b)
         fx = fy = fz = mx = my = mz = 0.0
 
         # propellers: thrust along x, reaction torque (a prop turning clockwise seen from behind, spin +1,
@@ -373,6 +388,6 @@ class Aircraft:
             "quaternion": list(self.q),
             # SITL treats this as true airspeed and derives the pitot reading with the standard atmosphere;
             # scale it so that reading matches the real dynamic pressure on a non-standard day
-            "airspeed": self.airspeed * math.sqrt(self.rho / air_density(self.home_alt - self.pos[2])),
+            "airspeed": self.pitot * math.sqrt(self.rho / air_density(self.home_alt - self.pos[2])),
             "battery": {"voltage": self.voltage, "current": self.current},
         }

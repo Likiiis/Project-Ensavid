@@ -4,7 +4,7 @@
     "wing": "900 x 180 mm rectangular, NACA 0015, no dihedral, no twist, mid wing on the fuselage axis, incidence 2.9 deg (sign assumed nose up); split into strips so the part behind each prop (0.9 x prop diameter, minus the nacelle) sees the slipstream",
     "tail": "H tail on the moving cone, gimbal 0.30 m behind the CG: stabiliser 358 x 70 mm (outer 98 mm of each half in the slipstream), two fins 140 x 70 mm at y = +-178 mm, symmetric above and below the axis, inside the slipstream; the tail is also the landing gear",
     "motors": "tractors at y = +-152 mm on the fuselage axis height, 8 in props (fuselage clearance limit 8.5 in). Thrust and current are the REQUIREMENT for the new motors (>= 1.15 kgf at <= 30 A on 3S): the A2212 1400KV give ~0.7 kgf, too little to hover",
-    "ground": "standing on the tail: the 4 trailing-edge tips of the fins and the end of the tail cone. In the CAD the cone sticks out 10 mm beyond the fins: the aircraft then leans ~8 deg onto two fin tips, past its tipping angle (base +-70 mm in pitch, CG ~0.53 m up, ~7.5 deg), and falls over. Modelled with the cone flush with the fins."
+    "ground": "standing on the tail: the 4 trailing-edge tips of the fins and the end of the tail cone. In the CAD the cone sticks out 10 mm beyond the fins: the aircraft then leans ~8 deg onto two fin tips, past its tipping angle (base +-70 mm in pitch, CG ~0.53 m up, ~7.5 deg), and falls over. Modelled with the cone flush with the fins. The other contact points (fin leading edges, wing tips, nose ~0.30 m ahead of the CG, assumed) only touch when it has fallen over, so it lies on the ground instead of sinking into it."
   },
   "_estimates": [
     "mass_kg (1.45 kg: LW-PLA prints and the heavier motors; PLA would be ~2.3 kg)",
@@ -325,6 +325,51 @@
         -0.519,
         0.178,
         0.07
+      ],
+      [
+        -0.449,
+        -0.178,
+        -0.07
+      ],
+      [
+        -0.449,
+        -0.178,
+        0.07
+      ],
+      [
+        -0.449,
+        0.178,
+        -0.07
+      ],
+      [
+        -0.449,
+        0.178,
+        0.07
+      ],
+      [
+        0.048,
+        -0.45,
+        0.0
+      ],
+      [
+        -0.132,
+        -0.45,
+        0.0
+      ],
+      [
+        0.048,
+        0.45,
+        0.0
+      ],
+      [
+        -0.132,
+        0.45,
+        0.0
+      ],
+      [
+        0.3,
+        0.0,
+        0.0
       ]
     ],
     "stiffness_n_m": 2000.0,

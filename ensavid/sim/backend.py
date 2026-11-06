@@ -21,6 +21,7 @@ import socket
 import struct
 
 from .. import ROOT
+from . import vec
 from .model import Aircraft, Airframe
 
 MAGIC_16 = 18458
@@ -41,8 +42,10 @@ def parse_servo_packet(data):
 
 
 class Backend:
-    def __init__(self, aircraft, port=9002, control_port=9003, rc=True):
+    def __init__(self, aircraft, port=9002, control_port=9003, rc=True, trace=None):
         self.ac = aircraft
+        self.trace = trace           # open file: one line of model state per 20 ms of simulated time
+        self._trace_next = 0.0
         self.rc = dict(DEFAULT_RC) if rc else None
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(("0.0.0.0", port))
@@ -84,10 +87,20 @@ class Backend:
         if frame_count != self.last_frame:       # duplicate frames are re-answered without stepping
             self.ac.step(1.0 / max(frame_rate, 1), pwm)
             self.last_frame = frame_count
+            if self.trace is not None and self.ac.time >= self._trace_next:
+                self._trace_next = self.ac.time + 0.02
+                self._write_trace(pwm)
         state = self.ac.json_state()
         if self.rc is not None and not self.rc_off:
             state["rc"] = self.rc
         self.sock.sendto(("\n" + json.dumps(state) + "\n").encode(), addr)
+
+    def _write_trace(self, pwm):
+        ac = self.ac
+        roll, pitch, yaw = (math.degrees(a) for a in vec.q_to_euler(ac.q))
+        row = [ac.time] + list(pwm[:6]) + list(ac.pos) + [roll, pitch, yaw] + \
+            [math.degrees(w) for w in ac.omega] + list(ac.vel) + [ac.airspeed, ac.pitot] + list(ac.motor_thrust)
+        self.trace.write(" ".join("%.4g" % x for x in row) + "\n")
 
     def run(self):
         while True:
@@ -114,6 +127,8 @@ def main(argv=None):
     ap.add_argument("--ground", choices=("runway", "contacts"), help="override airframe.json: wheels on a runway, "
                     "or standing on the tail (contact points)")
     ap.add_argument("--no-rc", action="store_true", help="do not act as the RC receiver (laptop profile)")
+    ap.add_argument("--trace", metavar="FILE", help="write the model state every 20 ms: time, servo 1-6, position NED, "
+                    "roll pitch yaw deg, body rates deg/s, velocity NED, airspeed, pitot, motor thrust N")
     args = ap.parse_args(argv)
     airframe = Airframe.load(args.airframe)
     if args.ground:
@@ -122,7 +137,10 @@ def main(argv=None):
     aircraft.temp_offset, aircraft.turbulence = args.temp_offset, args.turbulence
     if args.wind:
         aircraft.wind = tuple(args.wind)
-    Backend(aircraft, args.port, args.control_port, rc=not args.no_rc).run()
+    trace = open(args.trace, "w", buffering=1) if args.trace else None
+    if trace:
+        trace.write("# t s1 s2 s3 s4 s5 s6 n e d roll pitch yaw p q r vn ve vd airspeed pitot thrust_l thrust_r\n")
+    Backend(aircraft, args.port, args.control_port, rc=not args.no_rc, trace=trace).run()
 
 
 if __name__ == "__main__":

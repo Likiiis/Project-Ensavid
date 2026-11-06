@@ -40,6 +40,9 @@ sim/run_sitl.sh pilot     # sterowanie z pilota: RC z modelu (jak odbiornik CRSF
 sim/run_sitl.sh laptop    # sterowanie z laptopa: brak odbiornika RC, SERIAL1 wysyła MAVLink na UDP 14550 jak Backpack Pocket
 ```
 
+Tailsitter (start z ogona, zawis, lądowanie pionowe): `VTOL=1 sim/run_sitl.sh pilot`. Ładuje `params/tailsitter.param`
+i stawia model na ogonie; opis w `docs/vtol.md`.
+
 - Profil pilot: drążki ustawia się, wysyłając JSON na port sterujący modelu, np.
   `echo '{"rc_5": 2000}' | nc -u -w0 127.0.0.1 9003` (CH5 = uzbrojenie), `{"rc_6": 1500}` (FBWA), `{"rc_4": 1800}` (roll w prawo).
 - Profil laptop: QGroundControl / Mission Planner łączą się po UDP 14550 dokładnie tak jak z prawdziwym Pocket.

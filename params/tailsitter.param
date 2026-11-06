@@ -1,0 +1,57 @@
+# Project Ensavid - tailsitter VTOL layer (load after baseline.param, before the profile)
+#
+# Take-off standing on the tail, vertical landing, only the two motors lift in the hover; the tail on the
+# gimbal steers in their slipstream. Values from SITL on the component model (sim/airframe.json, 1.45 kg),
+# see docs/vtol.md. Q_TAILSIT_DTYAW / DTYRUD need the custom firmware (firmware/patches/0003): without it the
+# hover heading is not controlled at all.
+
+# --- QuadPlane as a dual-motor tailsitter
+Q_ENABLE,1
+Q_TAILSIT_ENABLE,1
+Q_FRAME_CLASS,10
+# below this airspeed in FBWA etc. the motors help in VTOL style (stall ~13 m/s)
+Q_ASSIST_SPEED,13
+# RTL: fly home in plane mode, then land vertically
+Q_RTL_MODE,1
+# Q_OPTIONS bit 5: QRTL instead of QLAND on RC failsafe in VTOL modes, bit 18: arm only in a VTOL mode
+Q_OPTIONS,262176
+
+# --- Mode switch: low = QHOVER (was MANUAL), mid = FBWA, high = RTL
+FLTMODE1,18
+FLTMODE2,18
+
+# --- Sticks: plain AETR (roll stick CH1, yaw stick CH4), no transmitter mixer. With RUDDER_ONLY the roll and yaw
+# inputs are one channel, so in the hover the roll stick also turned the heading and the model fell over.
+# KFF_RDDRMIX 1 (baseline) still sends the roll controller to the rudder in plane flight.
+RUDDER_ONLY,0
+
+# --- Keep air on the tail: gain scaling from the slipstream speed (disc loading 1.45 kg / 2 x 8 in = 22.4 kg/m2)
+# and a throttle floor so the surfaces get at least 12 m/s of slipstream, e.g. in a fast descent
+Q_TAILSIT_GSCMSK,4
+Q_TAILSIT_DSKLD,22.4
+Q_TAILSIT_MIN_VO,12
+
+# --- Back to the hover: nose up at 30 deg/s with the plane controller (full tail authority) up to 80 deg,
+# only then the VTOL controller. Handing over at the default 45 deg left the nose falling back.
+Q_TAILSIT_RAT_VT,30
+Q_TAILSIT_ANG_VT,80
+
+# --- Hover yaw (turning about the thrust axis) through the thrust split, rudder takes out its roll (patch 0003).
+# +1 for the left propeller turning counter-clockwise seen from behind (docs/wiring.md)
+Q_TAILSIT_DTYAW,1
+Q_TAILSIT_DTYRUD,0.87
+
+# --- Hover attitude gains. VTOL roll mostly through the rudder (VT_R_P 2) so the thrust split stays free for yaw;
+# the pitch loop needs about twice the documented maximum P on the elevator (VT_P_P 2 x 0.4) because the tail
+# below the CG makes the hover unstable on its own. No pitch FF: with it the pitch rate loop went into a 1 Hz
+# limit cycle in QLAND. QAUTOTUNE knocked the model over in roll and pitch: tune by hand, see docs/vtol.md.
+Q_TAILSIT_VT_R_P,2
+Q_TAILSIT_VT_P_P,2
+Q_A_RAT_RLL_P,0.3
+Q_A_RAT_RLL_I,0.3
+Q_A_RAT_RLL_D,0.006
+Q_A_RAT_PIT_P,0.4
+Q_A_RAT_PIT_D,0.01
+Q_A_RAT_PIT_FF,0
+Q_A_RAT_YAW_P,1.0
+Q_A_RAT_YAW_I,0.2

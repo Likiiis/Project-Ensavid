@@ -9,7 +9,7 @@ values outside a listed enum. Parameters added by firmware/patches/ are known to
 range from their @Range line); the summary lists them, as they need the custom firmware.
 
 Usage:
-    python3 tools/check_params.py                  # baseline + all profiles
+    python3 tools/check_params.py                  # baseline + layers (params/*.param) + all profiles
     python3 tools/check_params.py FILE [FILE ...]  # specific files
     python3 tools/check_params.py --metadata apm.pdef.xml
 """
@@ -180,21 +180,33 @@ def main():
     profiles = sorted(
         os.path.join(profiles_dir, f) for f in os.listdir(profiles_dir) if f.endswith(".param")
     ) if os.path.isdir(profiles_dir) else []
-    files = args.files or [base] + profiles
+    # layers: params/*.param besides the baseline (e.g. tailsitter.param), loaded between baseline and profile
+    layers = sorted(os.path.join(ROOT, "params", f) for f in os.listdir(os.path.join(ROOT, "params"))
+                    if f.endswith(".param") and f != "baseline.param")
+    files = args.files or [base] + layers + profiles
 
     errors, warnings, parsed = [], [], {}
     for path in files:
         parsed[path] = check_file(path, meta, errors, warnings)
 
-    # A profile must not silently override the baseline.
+    # A layer may override the baseline on purpose (listed); a profile must not override either.
+    notes = []
     if base in parsed:
-        for path, params in parsed.items():
-            if path != base:
-                for name in sorted(set(params) & set(parsed[base])):
-                    errors.append("%s: %s also set in baseline.param" % (os.path.relpath(path, ROOT), name))
+        for path in parsed:
+            if path in layers:
+                over = sorted(set(parsed[path]) & set(parsed[base]))
+                if over:
+                    notes.append("%s overrides baseline.param: %s" % (os.path.relpath(path, ROOT), ", ".join(over)))
+    lower = [p for p in parsed if p == base or p in layers]
+    for path, params in parsed.items():
+        if path in lower:
+            continue
+        for other in lower:
+            for name in sorted(set(params) & set(parsed[other])):
+                errors.append("%s: %s also set in %s" % (os.path.relpath(path, ROOT), name, os.path.relpath(other, ROOT)))
 
     # Every profile must set the same parameters, so loading one overwrites the other.
-    others = [p for p in parsed if p != base]
+    others = [p for p in parsed if p not in lower]
     if len(others) > 1:
         keys = {p: set(parsed[p]) for p in others}
         union = set().union(*keys.values())
@@ -202,6 +214,8 @@ def main():
             for name in sorted(union - keys[path]):
                 errors.append("%s: %s is set by another profile but not here" % (os.path.relpath(path, ROOT), name))
 
+    for n in notes:
+        print("note: " + n)
     custom = sorted({n for params in parsed.values() for n in params if n in patched})
     if custom:
         print("custom firmware only (firmware/patches): " + ", ".join(

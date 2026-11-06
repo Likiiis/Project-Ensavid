@@ -2,6 +2,7 @@
 # Start ArduPlane SITL with the Ensavid physics backend.
 #
 #   sim/run_sitl.sh [pilot|laptop] [extra arduplane args...]
+#   VTOL=1 sim/run_sitl.sh pilot    # the tailsitter: params/tailsitter.param, standing on the tail
 #
 # pilot  : RC comes from the backend (like the CRSF receiver). GCS: tcp:127.0.0.1:5760 (= USB to the FC).
 # laptop : no receiver RC, SERIAL1 streams MAVLink to UDP 14550 like the Pocket backpack does.
@@ -46,11 +47,13 @@ heading="${HOME_LOC##*,}"
 home_alt="$(echo "$HOME_LOC" | cut -d, -f3)"
 # extra backend options, e.g. SIM_AIR="--wind 0 6 0 --turbulence 1.5 --temp-offset 15" or "--ground contacts"
 # shellcheck disable=SC2086
+[ -n "${VTOL:-}" ] && BACKEND_ARGS+=(--ground contacts)
 python3 -m ensavid.sim.backend --heading "$heading" --home-alt "$home_alt" "${BACKEND_ARGS[@]}" ${SIM_AIR:-} &
 BACKEND_PID=$!
 trap 'kill $BACKEND_PID 2>/dev/null || true' EXIT
 
-DEFAULTS="$ROOT/params/baseline.param,$ROOT/params/profiles/$PROFILE-$( [ "$PROFILE" = pilot ] && echo crsf || echo mavlink ).param,$ROOT/sim/sitl.param"
+LAYERS="$( [ -n "${VTOL:-}" ] && echo "$ROOT/params/tailsitter.param," || true )"
+DEFAULTS="$ROOT/params/baseline.param,$LAYERS$ROOT/params/profiles/$PROFILE-$( [ "$PROFILE" = pilot ] && echo crsf || echo mavlink ).param,$ROOT/sim/sitl.param"
 # extra parameter files loaded last, comma separated, e.g. SIM_DEFAULTS=/path/trial.param
 DEFAULTS="$DEFAULTS${SIM_DEFAULTS:+,$SIM_DEFAULTS}"
 "$BIN" --model JSON:127.0.0.1 --home "$HOME_LOC" --defaults "$DEFAULTS" --wipe -I0 \

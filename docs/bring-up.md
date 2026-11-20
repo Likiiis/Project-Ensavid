@@ -11,7 +11,9 @@ Pliki dla 4.7.1 (target `MatekF405-Wing`):
 
 ## 2. PARAMETRY
 
-1. Wczytaj `params/baseline.param`, potem jeden profil z `params/profiles/` (pilot albo laptop, patrz `docs/control-modes.md`). Zapisz, a nastepnie zrestartuj FC.
+1. Wczytaj `params/baseline.param`, potem `params/tailsitter.param` (start z ogona, zawis; patrz `docs/vtol.md`), na końcu jeden
+   profil z `params/profiles/` (pilot albo laptop, patrz `docs/control-modes.md`). Zapisz, a następnie zrestartuj FC: dopiero
+   po restarcie wyjścia 1–2 przechodzą na DShot i regulatory przestają się co 2–3 s restartować z melodią startową.
 2. Sprawdź w narzędziu, że `SERIAL1_PROTOCOL` zgadza się z profilem (23 pilot / 2 laptop), CH5 uzbraja, a tryby lotu na CH6 działają zgodnie z komentarzem w pliku.
 3. Ustaw `BATT_CAPACITY` (mAh) zgodnie z pakietem.
 
@@ -27,7 +29,7 @@ Pliki dla 4.7.1 (target `MatekF405-Wing`):
 
 Większość punktów poniżej przeprowadzi i sprawdzi `ensavid --link usb groundtest` (śmigła zdjęte, patrz `docs/ground-software.md`).
 
-- [ ] Nadajnik: drążek roll wysyłaj na **CH4** (miks w EdgeTX/OpenTX), pitch na CH2, gaz na CH3, **CH5 przełącznik uzbrajania (2-poz.), CH6 przełącznik trybów (3-poz.)**; sprawdź w sofcie, że kanały zgadzają się z `RCMAP_*`. ELRS: ten sam bind phrase w nadajniku i RP1 V2, link działa, odbiornik widoczny na `SERIAL1`, *Link Mode* zgodny z profilem
+- [ ] Nadajnik (tailsitter): zwykły układ AETR bez miksera, **CH1 roll, CH2 pitch, CH3 gaz, CH4 yaw** (`docs/vtol.md`; stary układ bez zawisu: roll na CH4), **CH5 przełącznik uzbrajania (2-poz.), CH6 przełącznik trybów (3-poz.)**; sprawdź w sofcie, że kanały zgadzają się z `RCMAP_*`. ELRS: ten sam bind phrase w nadajniku i RP1 V2, link działa, odbiornik widoczny na `SERIAL1`, *Link Mode* zgodny z profilem
 - [ ] Ogon: ustaw mechaniczne ograniczenia i `SERVO5/6_MIN/MAX/TRIM` **przed** podłączeniem cięgien do pełnego zakresu serw. Odwróć `SERVOn_REVERSED` gdzie trzeba
 - [ ] Silniki (BEZ ŚMIGIEŁ): DShot300 działa, oba reagują na gaz dopiero po uzbrojeniu, brak ruchu po rozbrojeniu. Kierunek obrotu każdego silnika (w razie potrzeby ustaw bit wyjścia w `SERVO_BLH_RVMASK`, zmień w AM32 Configurator lub zamień dwie fazy), potem dobierz śmigła tak, żeby **oba silniki dawały ciąg do przodu** (zalecane przeciwbieżne: lewy i prawy w przeciwnych kierunkach)
 - [ ] Różnicowy ciąg: w MANUAL wychyl ster kierunku w prawo → prawy silnik zwalnia, lewy przyspiesza (samolot ma skręcać w prawo). Jeśli odwrotnie, zamień funkcje 73/74 między wyjściami 1 i 2 albo ustaw ujemny kierunek steru

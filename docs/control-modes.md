@@ -35,8 +35,10 @@ Okablowanie jest **takie samo** w obu trybach. Różnią się tylko:
 ## Konfiguracja Pocket (raz)
 
 1. Firmware: Pocket i RP1 V2 co najmniej ELRS 3.5 (aktualnie 4.1), Backpack co najmniej 1.5. Ten sam bind phrase.
-2. Kanały w EdgeTX: CH1 – (nieużywany przez FC), **CH2 pitch, CH3 gaz, CH4 roll** (wymóg `RUDDER_ONLY`),
-   **CH5 przełącznik 2-pozycyjny uzbrajania** (~1000 rozbrojony, ~2000 uzbrojony), **CH6 przełącznik 3-pozycyjny trybów**.
+2. Kanały w EdgeTX (tailsitter, `params/tailsitter.param`): zwykły układ AETR bez miksera, **CH1 roll, CH2 pitch, CH3 gaz,
+   CH4 yaw**, **CH5 przełącznik 2-pozycyjny uzbrajania** (~1000 rozbrojony, ~2000 uzbrojony), **CH6 przełącznik
+   3-pozycyjny trybów** (góra QHOVER, środek FBWA, dół RTL). W EdgeTX nic nie odwracaj: kierunki ustawia kalibracja radia
+   w QGroundControl (`RCn_REVERSED`). Stary układ bez zawisu (`RUDDER_ONLY` 1) miał roll na CH4.
 3. Tryb przełączników (*Switch Mode*): Hybrid. CH5 jest w nim zawsze dwupozycyjny, dlatego tryby lotu są na CH6.
 4. Tryb MAVLink: w skrypcie ELRS ustaw *Link Mode* na MAVLink. Zmiana działa tylko wtedy, gdy odbiornik jest wyłączony
    (brak połączenia). W ELRS v4 protokół odbiornika przestawia się sam; w v3: *Other Devices* → RP1 → *Serial Protocol* MAVLink.

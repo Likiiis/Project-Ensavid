@@ -12,7 +12,9 @@ firmware/build.sh sitl            # symulacja
 ```
 
 Skrypt klonuje ArduPilot `Plane-4.7.1` do `.cache/ardupilot` (przy pierwszym użyciu), cofa ręczne zmiany w tym drzewie,
-nakłada łatki po kolei i buduje. Toolchain ARM (gcc 10-2020-q4, ten sam co w instrukcji ArduPilota) pobiera się sam do `.cache/toolchain`.
+nakłada łatki po kolei i buduje. Toolchain ARM (gcc 10-2020-q4, ten sam co w instrukcji ArduPilota) pobiera się sam do `.cache/toolchain` i jest używany
+zawsze, także gdy system ma własny `arm-none-eabi-gcc` (Fedora 44 ma GCC 15, nietestowany na tej płytce). Systemowy kompilator
+tylko świadomie: `ARM_GCC=system firmware/build.sh board`. Wersja kompilatora trafia do `BUILD_INFO.txt`.
 
 Zweryfikowane: build 4.7.1 + łatki na MatekF405-Wing zajmuje 933 008 B flasha, **wolne 50 020 B** (stan z 2026-10-18).
 Każda kolejna łatka zjada ten zapas; przy braku miejsca trzeba wyłączać funkcje (custom build / `hwdef`).

@@ -54,7 +54,10 @@ build_sitl() {
     ./waf plane
 }
 build_board() {
-    if ! command -v arm-none-eabi-gcc >/dev/null; then
+    # Always the pinned gcc-arm 10 (what ArduPilot builds its releases with), even when the distribution ships its own
+    # arm-none-eabi-gcc (Fedora 44: GCC 15): flight code from an untested compiler is not worth the risk.
+    # ARM_GCC=system uses whatever arm-none-eabi-gcc is on PATH instead.
+    if [ "${ARM_GCC:-}" != system ]; then
         if [ ! -x "$TOOLCHAIN/bin/arm-none-eabi-gcc" ]; then
             mkdir -p "$ROOT/.cache/toolchain"
             curl -sSL https://firmware.ardupilot.org/Tools/STM32-tools/gcc-arm-none-eabi-10-2020-q4-major-x86_64-linux.tar.bz2 \
@@ -62,12 +65,14 @@ build_board() {
         fi
         export PATH="$TOOLCHAIN/bin:$PATH"
     fi
+    echo "compiler: $(command -v arm-none-eabi-gcc) $(arm-none-eabi-gcc -dumpversion)"
     ./waf configure --board "$BOARD"
     ./waf plane
     mkdir -p "$OUT"
     cp "build/$BOARD/bin/arduplane.apj" "build/$BOARD/bin/arduplane_with_bl.hex" "$OUT/"
     {
         echo "ArduPlane $VERSION ($TAG) for $BOARD"
+        echo "compiler: arm-none-eabi-gcc $(arm-none-eabi-gcc -dumpversion)"
         echo "patches:"; ls "$ROOT"/firmware/patches/*.patch 2>/dev/null | xargs -r -n1 basename | sed 's/^/  /'
         (cd "$OUT" && sha256sum arduplane.apj arduplane_with_bl.hex)
     } > "$OUT/BUILD_INFO.txt"

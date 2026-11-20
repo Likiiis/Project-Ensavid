@@ -28,8 +28,12 @@ from . import preflight as PF
 from .link import LinkError, Vehicle
 
 
+def _layers(sim):
+    return P.sim_layers() if sim else True
+
+
 def _expected(profile, sim):
-    exp = P.expected(profile)
+    exp = P.expected(profile, _layers(sim))
     if sim:
         exp.update(P.load(os.path.join(ROOT, "sim", "sitl.param")))
     return exp
@@ -42,7 +46,7 @@ def cmd_params_diff(v, args):
         print("cannot detect the profile from SERIAL1_PROTOCOL; pass --profile")
         return 2
     differences = P.diff(_expected(profile, args.sim), actual)
-    print("profile: %s, %d parameters on the vehicle" % (profile, len(actual)))
+    print("expected: %s, %d parameters on the vehicle" % (P.describe(profile, _layers(args.sim)), len(actual)))
     for name, want, have in differences:
         print("  %-18s vehicle=%-10s repo=%g" % (name, "missing" if have is None else "%g" % have, want))
     print("no differences" if not differences else "%d difference(s)" % len(differences))
@@ -57,10 +61,14 @@ def cmd_params_push(v, args):
     actual = v.fetch_params()
     differences = [d for d in P.diff(_expected(args.profile, args.sim), actual) if d[2] is not None]
     missing = [d[0] for d in P.diff(_expected(args.profile, args.sim), actual) if d[2] is None]
-    if missing:
-        print("not on this firmware (skipped): %s" % ", ".join(missing))
+    later = ("%d parameter(s) do not exist on the vehicle yet: %s\n"
+             "Many appear only after an enable parameter takes effect (Q_ENABLE, then Q_TAILSIT_ENABLE): reboot the\n"
+             "flight controller and run the same command again until this list stops shrinking. What is left then is\n"
+             "not in this firmware." % (len(missing), ", ".join(missing[:8]) + (" ..." if len(missing) > 8 else "")))
     if not differences:
-        print("vehicle already matches baseline + %s profile" % args.profile)
+        print("vehicle already matches %s" % P.describe(args.profile, _layers(args.sim)))
+        if missing:
+            print(later)
         return 0
     for name, want, have in differences:
         print("  %-18s %g -> %g" % (name, have, want))
@@ -71,7 +79,9 @@ def cmd_params_push(v, args):
     if failed:
         print("FAILED to write: %s" % ", ".join(failed))
         return 1
-    print("written. Reboot the flight controller: SERIAL*, MAV*, SERVO_BLH_* and similar need a reboot.")
+    print("written. Reboot the flight controller: SERIAL*, MAV*, SERVO_BLH_*, Q_ENABLE and similar need a reboot.")
+    if missing:
+        print(later)
     return 0
 
 

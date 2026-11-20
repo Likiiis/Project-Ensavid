@@ -1,4 +1,5 @@
-"""Parameter files of this repository: baseline + one control profile."""
+"""Parameter files of this repository: baseline, layers (params/*.param, e.g. the tailsitter), one control profile."""
+import glob
 import os
 
 from .. import ROOT
@@ -8,6 +9,8 @@ PROFILES = {
     "laptop": os.path.join(ROOT, "params", "profiles", "laptop-mavlink.param"),
 }
 BASELINE = os.path.join(ROOT, "params", "baseline.param")
+# loaded between the baseline and the profile, in name order (same as sim/run_sitl.sh VTOL=1 and tools/check_params.py)
+LAYERS = sorted(p for p in glob.glob(os.path.join(ROOT, "params", "*.param")) if p != BASELINE)
 # SERIAL1_PROTOCOL identifies the active profile on the vehicle (23 = RCIN/CRSF, 2 = MAVLink2).
 PROFILE_BY_SERIAL1 = {23: "pilot", 2: "laptop"}
 THROTTLE_LEFT, THROTTLE_RIGHT = 73, 74     # SERVOn_FUNCTION of the left / right motor outputs
@@ -28,13 +31,27 @@ def load(path):
     return params
 
 
-def expected(profile):
-    """Parameters the vehicle should have for the given profile ('pilot' or 'laptop')."""
+def expected(profile, layers=True):
+    """Parameters the vehicle should have for the given profile ('pilot' or 'laptop').
+
+    layers=False leaves out params/*.param (the old conventional airframe the SITL tests still fly)."""
     if profile not in PROFILES:
         raise ValueError("unknown profile %r (choose: %s)" % (profile, ", ".join(PROFILES)))
     merged = load(BASELINE)
+    for path in LAYERS if layers else []:
+        merged.update(load(path))
     merged.update(load(PROFILES[profile]))
     return merged
+
+
+def sim_layers():
+    """Whether a SITL run carries the layers: sim/run_sitl.sh loads them only with VTOL set."""
+    return bool(os.environ.get("VTOL"))
+
+
+def describe(profile, layers=True):
+    names = ["baseline"] + ([os.path.splitext(os.path.basename(p))[0] for p in LAYERS] if layers else [])
+    return " + ".join(names + ["%s profile" % profile])
 
 
 def detect_profile(actual):

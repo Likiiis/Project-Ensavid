@@ -26,8 +26,8 @@ python3 -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]'
 | Polecenie | Co robi |
 |---|---|
 | `ensavid --link usb preflight` | automatyczna kontrola przed lotem, kod wyjścia 1 przy błędzie |
-| `ensavid --link usb params diff [--profile pilot\|laptop]` | różnice między FC a `baseline.param` + profilem (profil wykrywa sam z `SERIAL1_PROTOCOL`) |
-| `ensavid --link usb params push --profile laptop` | wgrywa tylko różniące się parametry, po potwierdzeniu; odmawia, gdy samolot jest uzbrojony |
+| `ensavid --link usb params diff [--profile pilot\|laptop]` | różnice między FC a `baseline.param` + warstwami z `params/*.param` (`tailsitter.param`) + profilem (profil wykrywa sam z `SERIAL1_PROTOCOL`) |
+| `ensavid --link usb params push --profile laptop` | wgrywa tylko różniące się parametry, po potwierdzeniu; odmawia, gdy samolot jest uzbrojony. Na świeżym firmware powtórz po restarcie FC: parametry `Q_*` pojawiają się dopiero po `Q_ENABLE`, a `Q_TAILSIT_*` po `Q_TAILSIT_ENABLE` |
 | `ensavid --link elrs status --watch` | status co sekundę: tryb, wysokość, prędkość, GPS, bateria, RSSI |
 | `ensavid --link elrs mission upload plik.waypoints` | wgrywa misję (format QGC WPL 110, jak zapisuje QGroundControl / Mission Planner) i sprawdza ją odczytem |
 | `ensavid --link elrs mission download plik.waypoints` / `mission clear` | pobiera / czyści misję |

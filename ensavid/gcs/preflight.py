@@ -59,7 +59,8 @@ def run_checks(msgs, statustext, actual_params, link_name, sim=False):
             out.append(Check(FAIL, "profile", "connected over ELRS MAVLink but the vehicle has the %s profile" % profile))
         else:
             out.append(Check(OK, "profile", profile))
-        expected = P.expected(profile)
+        layers = P.sim_layers() if sim else True
+        expected = P.expected(profile, layers)
         if sim:
             expected.update(P.load(os.path.join(ROOT, "sim", "sitl.param")))
         differences = P.diff(expected, actual_params)
@@ -70,7 +71,7 @@ def run_checks(msgs, statustext, actual_params, link_name, sim=False):
             more = "" if len(wrong) <= 5 else " and %d more" % (len(wrong) - 5)
             out.append(Check(FAIL, "parameters", shown + more))
         else:
-            out.append(Check(OK, "parameters", "match baseline + %s profile%s" % (profile, " + sim" if sim else "")))
+            out.append(Check(OK, "parameters", "match %s%s" % (P.describe(profile, layers), " + sim" if sim else "")))
         if missing:
             # On the board a missing parameter means the firmware lacks the feature. The SITL build
             # has no DShot/BLHeli output, so its SERVO_BLH_* parameters do not exist there.

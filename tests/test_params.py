@@ -37,3 +37,21 @@ def test_overrides_expire_before_the_long_failsafe():
     for profile in P.PROFILES:
         p = P.expected(profile)
         assert p["RC_OVERRIDE_TIME"] + 0.5 <= p["FS_LONG_TIMEOUT"], profile
+
+
+def test_expected_loads_the_tailsitter_layer_between_baseline_and_profile():
+    assert any(p.endswith("tailsitter.param") for p in P.LAYERS)
+    p = P.expected("pilot")
+    assert p["Q_ENABLE"] == 1 and p["Q_TAILSIT_ENABLE"] == 1
+    assert p["RUDDER_ONLY"] == 0                     # the layer overrides the baseline
+    assert p["SERIAL1_PROTOCOL"] == 23               # the profile still comes last
+    plain = P.expected("pilot", layers=False)
+    assert "Q_ENABLE" not in plain and plain["RUDDER_ONLY"] == 1
+    assert P.describe("pilot") == "baseline + tailsitter + pilot profile"
+
+
+def test_sitl_carries_the_layers_only_with_vtol(monkeypatch):
+    monkeypatch.delenv("VTOL", raising=False)
+    assert not P.sim_layers()
+    monkeypatch.setenv("VTOL", "1")
+    assert P.sim_layers()

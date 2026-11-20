@@ -56,11 +56,12 @@ def test_version_decode():
     assert PF.decode_version((4 << 24) | (7 << 16) | (1 << 8) | 255) == "4.7.1"
 
 
-def test_missing_parameter_fails_on_board_but_warns_in_sim():
+def test_missing_parameter_fails_on_board_but_warns_in_sim(monkeypatch):
     actual = P.expected("pilot")
     del actual["SERVO_BLH_OTYPE"]
     assert by_name(PF.run_checks(snapshot(), [], actual, "usb"))["firmware features"].status == PF.FAIL
-    sim_actual = P.expected("pilot")
+    monkeypatch.delenv("VTOL", raising=False)                 # SITL without VTOL=1 runs without the layers
+    sim_actual = P.expected("pilot", layers=False)
     sim_actual.update(P.load(P.os.path.join(P.ROOT, "sim", "sitl.param")))
     del sim_actual["SERVO_BLH_OTYPE"]
     checks = PF.run_checks(snapshot(), [], sim_actual, "sitl", sim=True)

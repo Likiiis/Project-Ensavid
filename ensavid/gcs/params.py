@@ -67,11 +67,29 @@ def motor_outputs(params):
     return outputs(THROTTLE_LEFT), outputs(THROTTLE_RIGHT)
 
 
+# SERIALn_PROTOCOL values that make a MAVLink channel (1 = MAVLink1, 2 = MAVLink2)
+MAVLINK_PROTOCOLS = (1, 2)
+
+
+def not_applicable(name, expected_params):
+    """True for an expected parameter the vehicle cannot have with this configuration.
+
+    MAV2_* belong to the second MAVLink channel, which is SERIAL1 only in the laptop profile; with the receiver on
+    SERIAL1 (pilot profile, CRSF) ArduPilot has no such channel and no MAV2_* parameters."""
+    if name.startswith("MAV2_"):
+        return int(round(expected_params.get("SERIAL1_PROTOCOL", 2))) not in MAVLINK_PROTOCOLS
+    return False
+
+
 def diff(expected_params, actual, rel_tol=1e-4, abs_tol=1e-3):
-    """Return [(name, expected, actual_or_None)] for every expected parameter that differs or is missing."""
+    """Return [(name, expected, actual_or_None)] for every expected parameter that differs or is missing.
+
+    A missing parameter that this configuration cannot have (not_applicable) is not a difference."""
     out = []
     for name, want in expected_params.items():
         have = actual.get(name)
+        if have is None and not_applicable(name, expected_params):
+            continue
         if have is None or abs(have - want) > max(abs_tol, rel_tol * abs(want)):
             out.append((name, want, have))
     return out

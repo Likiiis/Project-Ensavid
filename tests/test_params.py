@@ -55,3 +55,11 @@ def test_sitl_carries_the_layers_only_with_vtol(monkeypatch):
     assert not P.sim_layers()
     monkeypatch.setenv("VTOL", "1")
     assert P.sim_layers()
+
+
+def test_mav2_parameters_are_not_missing_with_the_receiver_on_serial1():
+    pilot, laptop = P.expected("pilot"), P.expected("laptop")
+    on_board = {k: v for k, v in pilot.items() if not k.startswith("MAV2_")}   # what a pilot-profile FC reports
+    assert P.diff(pilot, on_board) == []
+    missing = [d[0] for d in P.diff(laptop, {k: v for k, v in laptop.items() if not k.startswith("MAV2_")})]
+    assert "MAV2_RAW_SENS" in missing                                           # laptop profile needs them

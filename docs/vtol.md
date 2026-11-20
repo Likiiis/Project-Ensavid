@@ -32,7 +32,7 @@ po kilku sekundach stoi w zawisie.
 ## Ustawienia
 
 `params/tailsitter.param` ładuje się **po** `baseline.param`, a przed profilem. Nadpisuje `FLTMODE1`/`FLTMODE2`
-(QHOVER zamiast MANUAL) i `RUDDER_ONLY`; `tools/check_params.py` to wypisuje. Wymaga firmware z łatkami (`docs/firmware.md`):
+(QHOVER zamiast MANUAL), `RUDDER_ONLY` i `SERVO3_FUNCTION`/`SERVO4_FUNCTION`; `tools/check_params.py` to wypisuje. Wyjść 3–4 nie da się na tailsitterze wyłączyć: ArduPilot przy każdym starcie daje im funkcje serw przechylania silników (75/76). Nic do nich nie jest podłączone, więc to nieszkodliwe. Wymaga firmware z łatkami (`docs/firmware.md`):
 bez `0003` kurs w zawisie nie jest sterowany.
 
 | Parametr | Wartość | Po co |

@@ -25,6 +25,13 @@ FLTMODE2,18
 # KFF_RDDRMIX 1 (baseline) still sends the roll controller to the rudder in plane flight.
 RUDDER_ONLY,0
 
+# --- Outputs 3-4 (not connected): the tailsitter motor code gives free outputs 3/4 the tilt-motor functions
+# (TiltMotorRight 76, TiltMotorLeft 75) at every boot, so 0 from the baseline does not stick. Listed so params diff
+# stays clean. With them assigned and Q_TAILSIT_VHGAIN at its default 0.5, ArduPilot treats the airframe as a vectored
+# tailsitter (e.g. extra elevator at large pitch errors); the SITL tuning ran exactly like this.
+SERVO3_FUNCTION,76
+SERVO4_FUNCTION,75
+
 # --- Keep air on the tail: gain scaling from the slipstream speed (disc loading 1.45 kg / 2 x 8 in = 22.4 kg/m2)
 # and a throttle floor so the surfaces get at least 12 m/s of slipstream, e.g. in a fast descent
 Q_TAILSIT_GSCMSK,4

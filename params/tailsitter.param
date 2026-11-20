@@ -19,6 +19,9 @@ Q_OPTIONS,262176
 # --- Mode switch: low = QHOVER (was MANUAL), mid = FBWA, high = RTL
 FLTMODE1,18
 FLTMODE2,18
+# boot in QHOVER, not MANUAL: it stands on its tail, and with Q_OPTIONS bit 18 it can only arm in a VTOL mode
+# (until the receiver delivers the mode switch, MANUAL showed "PreArm: Manual not Q mode")
+INITIAL_MODE,18
 
 # --- Sticks: plain AETR (roll stick CH1, yaw stick CH4), no transmitter mixer. With RUDDER_ONLY the roll and yaw
 # inputs are one channel, so in the hover the roll stick also turned the heading and the model fell over.

@@ -32,9 +32,27 @@ Okablowanie jest **takie samo** w obu trybach. Różnią się tylko:
   z identyfikatorem systemu 255, takim samym jak domyślna stacja naziemna (`MAV_GCS_SYSID`). Joystick w Mission Plannerze
   wysyłałby drugi strumień tych samych kanałów i oba by ze sobą walczyły.
 
+## Pocket i RP1 od zera (firmware ELRS)
+
+Obie strony dostają tę samą wersję ExpressLRS i ten sam *binding phrase* wpisany przy wgrywaniu, więc łączą się same,
+bez bindowania. Stan z listopada 2026: ExpressLRS **4.1.0** (nie łączy się z 3.x), ExpressLRS Configurator 1.8.5.
+
+1. Configurator na Fedorę: `expresslrs-configurator-1.8.5.x86_64.rpm` z GitHuba (ExpressLRS/ExpressLRS-Configurator,
+   *Releases*), `sudo dnf install ./expresslrs-configurator-1.8.5.x86_64.rpm`; albo Flatpak `org.expresslrs.ExpressLRSConfigurator`.
+2. Wspólne opcje dla obu: wersja 4.1.0, *Regulatory domain* taka sama po obu stronach (w Polsce formalnie
+   `EU_CE_2400`, LBT; `ISM_2400` to zakres ISM bez LBT), własny *binding phrase*.
+3. Pocket: w radiu SYS → *Hardware* → *Serial ports* → **USB-VCP: CLI**, kabel USB, w radiu wybierz *USB Serial (VCP)*.
+   W Configuratorze: *RadioMaster 2.4 GHz* → **RadioMaster Pocket Internal 2.4GHz TX**, metoda **EdgeTXPassthrough** → *Flash*.
+4. RP1: zasil odbiornik (FC po USB) przy wyłączonym Pocket i odczekaj ok. 60 s, aż dioda zacznie szybko migać (WiFi).
+   Laptop do sieci `ExpressLRS RX` (hasło `expresslrs`). W Configuratorze: **RadioMaster RP1 2.4GHz RX**, metoda **WiFi** → *Flash*
+   (albo zbuduj plik i wgraj go na stronie `http://10.0.0.1`).
+5. Skrypt Lua: od ELRS 4.0 jeden `elrs.lua`, niezależny od wersji firmware, do `/SCRIPTS/TOOLS/` na karcie radia
+   (przycisk Lua w Configuratorze: *ExpressLRS Lua* dla EdgeTX 2.12.1+, *Legacy script* dla EdgeTX 2.11 i starszych).
+6. Sprawdzenie: oba włączone, dioda RP1 świeci ciągle; skrypt ExpressLRS pokazuje u góry `4.1.0` i domenę.
+
 ## Konfiguracja Pocket (raz)
 
-1. Firmware: Pocket i RP1 V2 co najmniej ELRS 3.5 (aktualnie 4.1), Backpack co najmniej 1.5. Ten sam bind phrase.
+1. Firmware: jak w sekcji wyżej (do trybu MAVLink potrzeba ELRS co najmniej 3.5 i Backpacka co najmniej 1.5).
 2. Kanały w EdgeTX (tailsitter, `params/tailsitter.param`): zwykły układ AETR bez miksera, **CH1 roll, CH2 pitch, CH3 gaz,
    CH4 yaw**, **CH5 przełącznik 2-pozycyjny uzbrajania** (~1000 rozbrojony, ~2000 uzbrojony), **CH6 przełącznik
    3-pozycyjny trybów** (góra QHOVER, środek FBWA, dół RTL). W EdgeTX nic nie odwracaj: kierunki ustawia kalibracja radia

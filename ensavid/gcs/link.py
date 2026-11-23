@@ -1,4 +1,5 @@
 """MAVLink connection to the aircraft (real or SITL)."""
+import errno
 import glob
 import os
 import time
@@ -37,8 +38,14 @@ class Vehicle:
     def __init__(self, link="usb", baud=115200, timeout=30):
         device = resolve(link)
         self.link_name = link
-        self.mav = mavutil.mavlink_connection(device, baud=baud, source_system=GCS_SYSID,
-                                              source_component=GCS_COMPID, autoreconnect=True)
+        try:
+            self.mav = mavutil.mavlink_connection(device, baud=baud, source_system=GCS_SYSID,
+                                                  source_component=GCS_COMPID, autoreconnect=True)
+        except OSError as e:   # serial.SerialException is an OSError
+            if getattr(e, "errno", None) == errno.EBUSY or "busy" in str(e).lower():
+                raise LinkError("%s is busy: another program holds the port (close QGroundControl / Mission Planner "
+                                "or the ELRS configurator)" % device) from e
+            raise LinkError("cannot open %s: %s" % (device, e)) from e
         hb = self.mav.wait_heartbeat(timeout=timeout)
         if hb is None:
             raise LinkError("no heartbeat on %s within %d s" % (device, timeout))

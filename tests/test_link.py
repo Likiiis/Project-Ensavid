@@ -22,3 +22,17 @@ def test_usb_falls_back_to_ttyacm0_and_explains_a_missing_board(monkeypatch):
 def test_other_links_pass_through():
     assert L.resolve("sitl") == "tcp:127.0.0.1:5760"
     assert L.resolve("/dev/ttyUSB0") == "/dev/ttyUSB0"
+
+
+def test_busy_port_is_a_link_error(monkeypatch):
+    import errno
+    import pytest
+    from ensavid.gcs import link
+
+    def busy(*a, **k):
+        # what pyserial raises (serial.SerialException subclasses OSError)
+        raise OSError(errno.EBUSY, "could not open port /dev/x: [Errno 16] Device or resource busy")
+
+    monkeypatch.setattr(link.mavutil, "mavlink_connection", busy)
+    with pytest.raises(link.LinkError, match="busy"):
+        link.Vehicle("/dev/x")

@@ -12,6 +12,7 @@ SEQ = {"right": 1, "left": 3}
 FUNCTION = {"right": 74, "left": 73}       # SERVOn_FUNCTION ThrottleRight / ThrottleLeft
 TOLERANCE = 15                             # us, SERVO_OUTPUT_RAW against the computed test PWM
 MAX_OUTPUT = 8                             # SERVO_OUTPUT_RAW servo1..servo8
+BATTERY_MIN_MV = 6000                      # below this the pack is not connected (3S is 9.9-12.6 V)
 
 
 def output_of(params, function):
@@ -64,6 +65,11 @@ def run(v, motor, percent, seconds):
     v.pump(1.0)
     if v.armed:
         return False, ["vehicle is armed: the motor test only starts disarmed"]
+    warnings = []
+    status = v.latest.get("SYS_STATUS")
+    if status is not None and 0 <= status.voltage_battery < BATTERY_MIN_MV:
+        warnings.append("WARNING: battery %.2f V, is it connected? On USB alone the ESCs have no power and the motors "
+                        "cannot turn, whatever the outputs show" % (status.voltage_battery / 1000.0))
     v.statustext.clear()
     result = v.command(mavutil.mavlink.MAV_CMD_DO_MOTOR_TEST, SEQ[motor],
                        mavutil.mavlink.MOTOR_TEST_THROTTLE_PERCENT, percent, seconds, 0, 0)
@@ -87,4 +93,4 @@ def run(v, motor, percent, seconds):
         lines.append("%s motor = output %d: peak %s us (minimum %d)" % (other_motor, other, peak.get(other), pwm_min))
     lines += ["texts: %s" % " / ".join(v.statustext[-4:])] if v.statustext else []
     lines.append(text)
-    return ok, lines
+    return ok, warnings + lines

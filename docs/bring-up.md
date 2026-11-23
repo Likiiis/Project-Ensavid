@@ -41,7 +41,8 @@ jałowym, dopóki drążek gazu nie przekroczy ok. 1/3 (sprawdzone w SITL). Kier
 (przycisk A prawy silnik, C lewy; B i D to niepodłączone wyjścia 3–4) albo `ensavid --link usb motortest right`
 (i `left`). Ta komenda pokazuje też, co FC wystawia na wyjścia. Oba sposoby działają tylko na firmware z łatką `0004`.
 Na oficjalnym 4.7.1 oba silniki dostają wtedy `SERVOn_MIN` (10 % na DShot), niezależnie od przycisku
-(`docs/firmware.md`). **Do lotu nie:** nie ma RTL, QRTL, QLOITER ani misji. Powrót do normalnych ustawień:
+(`docs/firmware.md`). Bateria musi być podłączona: z samego USB ESC nie mają zasilania (`motortest` ostrzega przy
+napięciu poniżej 6 V). Sprawdzone na płytce: oba silniki ruszają z `motortest`. **Do lotu nie:** nie ma RTL, QRTL, QLOITER ani misji. Powrót do normalnych ustawień:
 ten sam `params push --profile pilot` bez `--extra`, restart FC, `params diff` pokazuje `no differences`.
 
 

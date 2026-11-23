@@ -16,6 +16,7 @@ Links: usb (/dev/ttyACM0), elrs (UDP 14550 from the Pocket backpack), sitl, sitl
 pymavlink connection string.
 """
 import argparse
+import math
 import os
 import re
 import sys
@@ -145,6 +146,10 @@ def format_status(v):
     m = v.latest
     hud, gps, sys_status, rc = m.get("VFR_HUD"), m.get("GPS_RAW_INT"), m.get("SYS_STATUS"), m.get("RC_CHANNELS")
     parts = ["%s %s" % (v.mode, "ARMED" if v.armed else "disarmed")]
+    att = m.get("ATTITUDE")
+    if att:
+        parts.append("roll %+.0f pitch %+.0f yaw %.0f deg" % (math.degrees(att.roll), math.degrees(att.pitch),
+                                                             math.degrees(att.yaw) % 360))
     if hud:
         parts.append("alt %.1f m  airspeed %.1f m/s  gs %.1f m/s  thr %d%%" % (hud.alt, hud.airspeed, hud.groundspeed, hud.throttle))
     if gps:

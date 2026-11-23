@@ -38,7 +38,10 @@ python -m ensavid.gcs.cli --link usb params push --profile pilot --extra params/
 Potem restart FC. Wyłącza GPS i kompas, EKF3 liczy bez pozycji i kursu, pomija tylko test GPS przed uzbrojeniem
 (`params/bench/no-gnss.param`). Uzbrajanie: CH6 w górze (QHOVER), gaz na dole, CH5. Na ziemi silniki stoją na biegu
 jałowym, dopóki drążek gazu nie przekroczy ok. 1/3 (sprawdzone w SITL). Kierunki obrotów bez uzbrajania: QGC → *Motors*
-(Motor 1 prawy, Motor 3 lewy). **Do lotu nie:** nie ma RTL, QRTL, QLOITER ani misji. Powrót do normalnych ustawień:
+(przycisk A prawy silnik, C lewy; B i D to niepodłączone wyjścia 3–4) albo `ensavid --link usb motortest right`
+(i `left`). Ta komenda pokazuje też, co FC wystawia na wyjścia. Oba sposoby działają tylko na firmware z łatką `0004`.
+Na oficjalnym 4.7.1 oba silniki dostają wtedy `SERVOn_MIN` (10 % na DShot), niezależnie od przycisku
+(`docs/firmware.md`). **Do lotu nie:** nie ma RTL, QRTL, QLOITER ani misji. Powrót do normalnych ustawień:
 ten sam `params push --profile pilot` bez `--extra`, restart FC, `params diff` pokazuje `no differences`.
 
 

@@ -1,0 +1,86 @@
+"""Bench motor test (props off): spin one motor through MAV_CMD_DO_MOTOR_TEST and check what the FC puts on the outputs.
+
+The verdict separates the FC side from the ESC side: if the tested output carries the test PWM and the motor still does
+not turn, the problem is after the FC (ESC power, signal wire, ESC protocol).
+"""
+import time
+
+from pymavlink import mavutil
+
+# AP_MotorsTailsitter test order: 1 right throttle, 2 right tilt, 3 left throttle, 4 left tilt
+SEQ = {"right": 1, "left": 3}
+FUNCTION = {"right": 74, "left": 73}       # SERVOn_FUNCTION ThrottleRight / ThrottleLeft
+TOLERANCE = 15                             # us, SERVO_OUTPUT_RAW against the computed test PWM
+MAX_OUTPUT = 8                             # SERVO_OUTPUT_RAW servo1..servo8
+
+
+def output_of(params, function):
+    """First output (1-based) carrying the servo function, or None."""
+    for n in range(1, MAX_OUTPUT + 1):
+        if int(params.get("SERVO%d_FUNCTION" % n, 0)) == function:
+            return n
+    return None
+
+
+def test_pwm(percent, pwm_min, pwm_max):
+    """PWM the QuadPlane motor test outputs for a throttle percentage (ArduPlane/motor_test.cpp)."""
+    return int(pwm_min + (pwm_max - pwm_min) * percent * 0.01)
+
+
+def verdict(tested, other, expected, pwm_min, servo_min):
+    """(ok, text) from the highest PWM seen on the tested and on the other motor output during the test."""
+    if tested is None:
+        return False, "no SERVO_OUTPUT_RAW during the test"
+    if abs(tested - expected) <= TOLERANCE and (other is None or abs(other - pwm_min) <= TOLERANCE):
+        return True, ("FC side OK: the tested output carries the test PWM, the other motor is at its minimum. "
+                      "If this motor did not turn, look after the FC: ESC power (battery), signal wire and its pad, "
+                      "ESC protocol (DShot300)")
+    if other is not None and abs(tested - servo_min) <= TOLERANCE and abs(other - servo_min) <= TOLERANCE:
+        return False, ("both motor outputs sit at SERVOn_MIN (%d): firmware without patch 0004, the stock ArduPlane "
+                       "motor test does not work on a tailsitter. Flash the patched firmware or test armed in QHOVER"
+                       % servo_min)
+    return False, "unexpected outputs: tested %s, other %s, expected %d / %d" % (tested, other, expected, pwm_min)
+
+
+def run(v, motor, percent, seconds):
+    """Returns (ok, lines)."""
+    names = ["SERVO%d_FUNCTION" % n for n in range(1, MAX_OUTPUT + 1)] + ["Q_M_PWM_MIN", "Q_M_PWM_MAX", "Q_ENABLE"]
+    params = {name: v.get_param(name) for name in names}
+    if not params.get("Q_ENABLE"):
+        return False, ["Q_ENABLE is 0: the motor test exists only with the tailsitter layer (params/tailsitter.param)"]
+    out = output_of(params, FUNCTION[motor])
+    other_motor = "left" if motor == "right" else "right"
+    other = output_of(params, FUNCTION[other_motor])
+    if out is None:
+        return False, ["no output has function %d (%s throttle)" % (FUNCTION[motor], motor)]
+    pwm_min, pwm_max = int(params["Q_M_PWM_MIN"] or 1000), int(params["Q_M_PWM_MAX"] or 2000)
+    servo_min = int(v.get_param("SERVO%d_MIN" % out) or 1100)
+    expected = test_pwm(percent, pwm_min, pwm_max)
+
+    v.pump(1.0)
+    if v.armed:
+        return False, ["vehicle is armed: the motor test only starts disarmed"]
+    v.statustext.clear()
+    result = v.command(mavutil.mavlink.MAV_CMD_DO_MOTOR_TEST, SEQ[motor],
+                       mavutil.mavlink.MOTOR_TEST_THROTTLE_PERCENT, percent, seconds, 0, 0)
+    if result != mavutil.mavlink.MAV_RESULT_ACCEPTED:
+        return False, ["motor test refused (result %s) %s" % (result, " / ".join(v.statustext[-3:]))]
+
+    peak = {}
+    end = time.time() + seconds
+    while time.time() < end:
+        msg = v.wait_for("SERVO_OUTPUT_RAW", 1.0)
+        if msg is None:
+            continue
+        for n in (out, other):
+            if n is not None:
+                value = getattr(msg, "servo%d_raw" % n)
+                peak[n] = max(peak.get(n, 0), value)
+    v.pump(1.0)
+    ok, text = verdict(peak.get(out), peak.get(other) if other else None, expected, pwm_min, servo_min)
+    lines = ["%s motor = output %d: peak %s us (test PWM %d)" % (motor, out, peak.get(out), expected)]
+    if other is not None:
+        lines.append("%s motor = output %d: peak %s us (minimum %d)" % (other_motor, other, peak.get(other), pwm_min))
+    lines += ["texts: %s" % " / ".join(v.statustext[-4:])] if v.statustext else []
+    lines.append(text)
+    return ok, lines

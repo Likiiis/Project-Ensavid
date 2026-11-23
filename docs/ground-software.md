@@ -35,6 +35,7 @@ python3 -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]'
 | `ensavid --link elrs goto LAT LON ALT` | „leć tutaj” w GUIDED (wysokość względem startu) |
 | `ensavid --link elrs arm` / `disarm` | uzbrojenie (pyta o potwierdzenie) / rozbrojenie (odmawia w ruchu bez `--force`) |
 | `ensavid --link usb groundtest` | asystent testów na ziemi (śmigła zdjęte): prowadzi krok po kroku i sprawdza wynik na danych z FC |
+| `ensavid --link usb motortest right 15` | test jednego silnika bez uzbrajania (śmigła zdjęte; `right`/`left`, 1–30 %, `--time` s). Odczytuje wyjścia FC w trakcie testu. Jeśli testowane wyjście ma zadaną wartość, a silnik stoi, problem jest za FC: zasilanie ESC, przewód sygnałowy, protokół. Rozpoznaje też firmware bez łatki `0004` |
 | `ensavid log 00000012.BIN` | analiza logu po locie (bez połączenia z samolotem), kod wyjścia 1 przy poważnym problemie |
 
 Łącza (`--link`): `usb` (`/dev/ttyACM0`), `elrs` (UDP 14550 z Backpacka Pocket, profil laptop), `sitl`, `sitl-elrs`

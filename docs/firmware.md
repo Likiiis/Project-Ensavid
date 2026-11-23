@@ -31,6 +31,7 @@ Wynik: `.cache/firmware-out/`
 | `0001-plane-roll-dt-gain.patch` | nowy parametr `ROLL_DT_GAIN` (0–100 %): wyjście regulatora przechyłu dokładane do rozdziału gazu lewy/prawy, niezależnie od `RUDD_DT_GAIN` (który idzie tylko od steru) | 0, czyli bez zmiany zachowania |
 | `0002-waf-gcc16-warnings.patch` | tylko system budowania: na GCC 16.2+ (np. Fedora 44) trzy znane fałszywe ostrzeżenia (`maybe-uninitialized`, `format-truncation`, `array-bounds`) zostają ostrzeżeniami, jak w 4.7.1 dla GCC 14.0–16.1; bez tego build SITL staje na `AC_PID.cpp` | kod wynikowy bez zmian; build płytki (gcc-arm 10) nie jest dotknięty |
 | `0003-tailsitter-yaw-diff-thrust.patch` | tailsitter: `Q_TAILSIT_DTYAW` (−1…1) kieruje wyjście kursu VTOL na różnicę ciągu silników, `Q_TAILSIT_DTYRUD` (0…2) dokłada ster, który znosi uboczny przechył tej różnicy | 0, czyli bez zmiany zachowania |
+| `0004-tailsitter-motor-test.patch` | poprawka błędu: test silników z QGC/Mission Planner (*Motors*) działa na tailsitterze | dotyczy tylko trwającego testu silników |
 
 `ROLL_DT_GAIN` pozwala stroić udział silników w skręcie osobno od ogona. Różnica ciągu daje moment yaw, a na tym płatowcu
 (skrzydło bez wzniosu, silniki tuż przed skrzydłem) także przechył: przez strumień śmigła na skrzydle i moment reakcyjny śmigieł.
@@ -58,6 +59,19 @@ słabnie, więc kierunki z `wiring.md` są tu istotne. Ta sama różnica ciągu 
 W SITL z `Q_TAILSIT_DTYAW` 1 i `Q_TAILSIT_DTYRUD` 0,87 kurs trzyma się w zawisie w ±5°, a przejścia w obie strony
 zaczynają się bez przechyłu. Skuteczność jest mała: przy połowie zakresu rozdziału ciągu ok. 0,16 N·m. Dlatego
 `Q_A_RAT_YAW_P` musi być kilka razy większe niż domyślne (szczegóły w `docs/vtol.md`).
+
+### Test silników na tailsitterze (`0004`)
+
+W oficjalnym ArduPlane 4.7.1 (i na masterze, stan z 2026-11) test silników z QGC (*Vehicle Setup → Motors*) nie działa
+na tailsitterze. Test ustawia wyjście wybranego silnika na początku pętli wyjść. Samolot jest przy tym rozbrojony,
+więc dalszy kod samolotu ustawia gaz lewy i prawy z powrotem na 0. Oba silniki dostają wtedy `SERVOn_MIN`
+(domyślnie 1100, czyli 10 % na DShot), niezależnie od wybranego silnika i ustawionego procentu. Łatka ustawia wynik
+testu jeszcze raz w `Tailsitter::output()`, już po kodzie samolotu, a drugi silnik na minimum.
+
+W SITL bez łatki oba wyjścia stoją na 1100 przy każdym przycisku. Z łatką przycisk A (prawy silnik) daje na wyjściu 2
+dokładnie zadaną wartość (15 % → 1150), a wyjście 1 stoi na 1000. Przycisk C działa odwrotnie. Uzbrajanie i gaz
+w QHOVER działają po staremu. Sprawdza to `ensavid motortest` (`docs/ground-software.md`): rozpoznaje też firmware
+bez tej łatki.
 
 ## Zasady dodawania łatek
 

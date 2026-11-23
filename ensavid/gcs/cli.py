@@ -8,6 +8,7 @@
     ensavid --link elrs mission upload sim/missions/box.waypoints
     ensavid --link elrs mode AUTO
     ensavid --link elrs goto -35.3600 149.1650 80
+    ensavid --link usb motortest right 15        # bench, props off: one motor, checks the FC outputs
     ensavid log 00000012.BIN                     # post-flight analysis, no connection needed
 
 Links: usb (/dev/ttyACM0), elrs (UDP 14550 from the Pocket backpack), sitl, sitl-elrs, or any
@@ -24,6 +25,7 @@ from . import params as P
 from . import flightlog as FL
 from . import groundtest as GT
 from . import mission as M
+from . import motortest as MT
 from . import preflight as PF
 from .link import LinkError, Vehicle
 
@@ -197,6 +199,18 @@ def cmd_groundtest(v, args):
     return 1 if any(r.status == GT.FAIL for r in results) else 0
 
 
+def cmd_motortest(v, args):
+    if not 0 < args.percent <= 30:
+        print("percent must be 1-30 on the bench")
+        return 2
+    if not _confirm(args, "PROPELLERS OFF? %s motor at %d %% for %.0f s" % (args.motor, args.percent, args.time)):
+        return 1
+    ok, lines = MT.run(v, args.motor, args.percent, args.time)
+    for line in lines:
+        print(line)
+    return 0 if ok else 1
+
+
 def cmd_log(args):
     data, params = FL.read(args.file)
     if not data:
@@ -265,6 +279,13 @@ def build_parser():
     gt = sub.add_parser("groundtest", help="guided bench test from docs/bring-up.md (props off)")
     gt.add_argument("--only", help="comma separated steps: " + ",".join(n for n, _ in GT.STEPS))
     gt.set_defaults(func=cmd_groundtest)
+
+    mt = sub.add_parser("motortest", help="spin one motor disarmed (props off) and check the FC outputs")
+    mt.add_argument("motor", choices=sorted(MT.SEQ))
+    mt.add_argument("percent", type=int, nargs="?", default=15, help="throttle 1-30 %% (default 15)")
+    mt.add_argument("--time", type=float, default=3.0, help="seconds (default 3)")
+    mt.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+    mt.set_defaults(func=cmd_motortest)
 
     lg = sub.add_parser("log", help="analyse a DataFlash log (.BIN from the SD card), no connection needed")
     lg.add_argument("file")

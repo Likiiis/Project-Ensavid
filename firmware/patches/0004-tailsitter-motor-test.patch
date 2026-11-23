@@ -1,0 +1,37 @@
+Plane: fix the motor test on tailsitters
+
+The QuadPlane motor test writes the PWM of the tested motor in
+QuadPlane::update(), at the start of set_servos(). The plane is disarmed
+during the test, so set_servos() and servos_twin_engine_mix() then set
+ThrottleLeft/ThrottleRight to a scaled 0, which clears that PWM, and
+Tailsitter::output() returned early on a running test. Both motors ended up
+at SERVOn_MIN whatever motor and throttle were asked for (1100 by default:
+10 % on DShot), so the QGC/MP motor test did not work.
+
+Re-apply the test output in Tailsitter::output(), after the plane code,
+with both motors at their minimum first. master has the same code
+(checked 2026-11).
+
+diff --git a/ArduPlane/tailsitter.cpp b/ArduPlane/tailsitter.cpp
+--- a/ArduPlane/tailsitter.cpp
++++ b/ArduPlane/tailsitter.cpp
+@@ -298,8 +298,17 @@
+  */
+ void Tailsitter::output(void)
+ {
+-    if (!enabled() || quadplane.motor_test.running || !quadplane.initialised) {
+-        // if motor test is running we don't want to overwrite it with output_motor_mask or motors_output
++    if (!enabled() || !quadplane.initialised) {
++        return;
++    }
++
++    if (quadplane.motor_test.running) {
++        // The plane is disarmed during a motor test, so set_servos() and servos_twin_engine_mix() have already put
++        // the left/right throttle back to a scaled 0, which drops the PWM the test wrote in QuadPlane::update() and
++        // leaves both motors at SERVOn_MIN (10 % on DShot with the default 1100). Start from both motors at their
++        // minimum and write the tested output again, after the plane code.
++        motors->output_min();
++        quadplane.motor_test_output();
+         return;
+     }
+ 

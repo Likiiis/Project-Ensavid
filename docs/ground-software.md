@@ -34,6 +34,7 @@ python3 -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]'
 | `ensavid --link elrs mode AUTO` | zmiana trybu (FBWA, AUTO, RTL, LOITER, GUIDED, …) |
 | `ensavid --link elrs goto LAT LON ALT` | „leć tutaj” w GUIDED (wysokość względem startu) |
 | `ensavid --link elrs arm` / `disarm` | uzbrojenie (pyta o potwierdzenie) / rozbrojenie (odmawia w ruchu bez `--force`) |
+| `ensavid --link usb params get RC2_REVERSED` / `params set RC2_REVERSED 1` | odczyt jednego lub kilku parametrów i zapis jednego (odmawia, gdy samolot jest uzbrojony), bez szukania w QGC |
 | `ensavid --link usb groundtest` | asystent testów na ziemi (śmigła zdjęte): prowadzi krok po kroku i sprawdza wynik na danych z FC |
 | `ensavid --link usb motortest right 15` | test jednego silnika bez uzbrajania (śmigła zdjęte; `right`/`left`, 1–30 %, `--time` s). Odczytuje wyjścia FC w trakcie testu. Jeśli testowane wyjście ma zadaną wartość, a silnik stoi, problem jest za FC: zasilanie ESC, przewód sygnałowy, protokół. Rozpoznaje też firmware bez łatki `0004` |
 | `ensavid log 00000012.BIN` | analiza logu po locie (bez połączenia z samolotem), kod wyjścia 1 przy poważnym problemie |

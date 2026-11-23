@@ -3,6 +3,7 @@
     ensavid --link usb preflight
     ensavid --link usb params diff --profile pilot
     ensavid --link usb params push --profile laptop
+    ensavid --link usb params get RC2_REVERSED   # params set RC2_REVERSED 1 writes one
     ensavid --link elrs status --watch
     ensavid --link sitl --sim preflight          # SITL: expect the sim/sitl.param overrides too
     ensavid --link elrs mission upload sim/missions/box.waypoints
@@ -16,6 +17,7 @@ pymavlink connection string.
 """
 import argparse
 import os
+import re
 import sys
 
 from pymavlink import mavutil
@@ -93,6 +95,32 @@ def cmd_params_push(v, args):
     if missing:
         print(later)
     return 0
+
+
+def cmd_params_get(v, args):
+    status = 0
+    for name in args.names:
+        value = v.get_param(name.upper())
+        print("%-18s %s" % (name.upper(), "no such parameter (or no answer)" if value is None else "%g" % value))
+        status = status or (value is None)
+    return 1 if status else 0
+
+
+def cmd_params_set(v, args):
+    name = args.name.upper()
+    v.pump(1.0)
+    if v.armed:
+        print("refusing to write parameters while armed")
+        return 2
+    old = v.get_param(name)
+    if old is None:
+        print("%s: no such parameter on the vehicle (or no answer)" % name)
+        return 1
+    ok = v.set_param(name, args.value)
+    print("%s %g -> %g: %s" % (name, old, args.value, "OK" if ok else "FAILED"))
+    if ok and not re.match(r"RC\d+_", name):   # RCn_* apply at once, others (RCMAP_*, SERIAL*, ...) may need a reboot
+        print("some parameters need a reboot of the flight controller to take effect")
+    return 0 if ok else 1
 
 
 def collect_snapshot(v, seconds=5.0):
@@ -242,6 +270,13 @@ def build_parser():
                    help="write this file on top, e.g. params/bench/no-gnss.param for bench tests without GPS/compass; "
                         "a later push without it restores the normal values")
     w.set_defaults(func=cmd_params_push)
+    gp = psub.add_parser("get", help="read parameters, e.g. params get RC2_REVERSED RCMAP_PITCH")
+    gp.add_argument("names", nargs="+")
+    gp.set_defaults(func=cmd_params_get)
+    sp = psub.add_parser("set", help="write one parameter, e.g. params set RC2_REVERSED 1")
+    sp.add_argument("name")
+    sp.add_argument("value", type=float)
+    sp.set_defaults(func=cmd_params_set)
 
     f = sub.add_parser("preflight", help="automated pre-flight checks")
     f.set_defaults(func=cmd_preflight)

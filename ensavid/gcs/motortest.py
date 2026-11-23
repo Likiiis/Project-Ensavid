@@ -46,8 +46,12 @@ def run(v, motor, percent, seconds):
     """Returns (ok, lines)."""
     names = ["SERVO%d_FUNCTION" % n for n in range(1, MAX_OUTPUT + 1)] + ["Q_M_PWM_MIN", "Q_M_PWM_MAX", "Q_ENABLE"]
     params = {name: v.get_param(name) for name in names}
-    if not params.get("Q_ENABLE"):
-        return False, ["Q_ENABLE is 0: the motor test exists only with the tailsitter layer (params/tailsitter.param)"]
+    missing = sorted(name for name, value in params.items() if value is None and not name.startswith("SERVO"))
+    if missing:
+        return False, ["no answer for %s: link problem, try again" % ", ".join(missing)]
+    if not params["Q_ENABLE"]:
+        return False, ["Q_ENABLE is 0: the vehicle does not have the tailsitter parameters (fresh firmware or reset "
+                       "parameters?). Run params diff / params push (docs/bring-up.md), then try again"]
     out = output_of(params, FUNCTION[motor])
     other_motor = "left" if motor == "right" else "right"
     other = output_of(params, FUNCTION[other_motor])

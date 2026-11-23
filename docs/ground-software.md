@@ -36,6 +36,7 @@ python3 -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]'
 | `ensavid --link elrs arm` / `disarm` | uzbrojenie (pyta o potwierdzenie) / rozbrojenie (odmawia w ruchu bez `--force`) |
 | `ensavid --link usb params get RC2_REVERSED` / `params set RC2_REVERSED 1` | odczyt jednego lub kilku parametrów i zapis jednego (odmawia, gdy samolot jest uzbrojony), bez szukania w QGC |
 | `ensavid --link usb groundtest` | asystent testów na ziemi (śmigła zdjęte): prowadzi krok po kroku i sprawdza wynik na danych z FC |
+| `ensavid --link usb servotest` | test serw ogona bez uzbrajania: przełącza na MANUAL (drążki idą prosto na ogon), przez 20 s (`--time`) pokazuje na żywo drążek → wyjście M5 (ster wysokości) i M6 (ster kierunku), na końcu ocenia zakres ruchu i przywraca poprzedni tryb. Ostrzega, gdy nie ma baterii: szyna serw jest zasilana z BEC, nie z USB |
 | `ensavid --link usb motortest right 15` | test jednego silnika bez uzbrajania (śmigła zdjęte; `right`/`left`, 1–30 %, `--time` s). Odczytuje wyjścia FC w trakcie testu. Jeśli testowane wyjście ma zadaną wartość, a silnik stoi, problem jest za FC: zasilanie ESC, przewód sygnałowy, protokół. Rozpoznaje też firmware bez łatki `0004` |
 | `ensavid log 00000012.BIN` | analiza logu po locie (bez połączenia z samolotem), kod wyjścia 1 przy poważnym problemie |
 

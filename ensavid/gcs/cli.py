@@ -10,6 +10,7 @@
     ensavid --link elrs mode AUTO
     ensavid --link elrs goto -35.3600 149.1650 80
     ensavid --link usb motortest right 15        # bench, props off: one motor, checks the FC outputs
+    ensavid --link usb servotest                 # bench: tail servos follow the sticks in MANUAL, live outputs
     ensavid log 00000012.BIN                     # post-flight analysis, no connection needed
 
 Links: usb (/dev/ttyACM0), elrs (UDP 14550 from the Pocket backpack), sitl, sitl-elrs, or any
@@ -30,6 +31,7 @@ from . import groundtest as GT
 from . import mission as M
 from . import motortest as MT
 from . import preflight as PF
+from . import servotest as ST
 from .link import LinkError, Vehicle
 
 
@@ -244,6 +246,13 @@ def cmd_motortest(v, args):
     return 0 if ok else 1
 
 
+def cmd_servotest(v, args):
+    ok, lines = ST.run(v, args.time)
+    for line in lines:
+        print(line)
+    return 0 if ok else 1
+
+
 def cmd_log(args):
     data, params = FL.read(args.file)
     if not data:
@@ -326,6 +335,10 @@ def build_parser():
     mt.add_argument("--time", type=float, default=3.0, help="seconds (default 3)")
     mt.add_argument("--yes", action="store_true", help="do not ask for confirmation")
     mt.set_defaults(func=cmd_motortest)
+
+    so = sub.add_parser("servotest", help="tail servos follow the sticks in MANUAL, outputs shown live (disarmed)")
+    so.add_argument("--time", type=float, default=20.0, help="seconds (default 20)")
+    so.set_defaults(func=cmd_servotest)
 
     lg = sub.add_parser("log", help="analyse a DataFlash log (.BIN from the SD card), no connection needed")
     lg.add_argument("file")

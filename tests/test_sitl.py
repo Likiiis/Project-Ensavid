@@ -29,9 +29,12 @@ pytestmark = [pytest.mark.sitl,
 @pytest.fixture
 def sitl(request):
     profile = request.param
-    log = open(os.path.join(ROOT, ".cache", "sitl-test-%s.log" % profile), "w")
+    env = dict(os.environ)
+    if profile.endswith("-vtol"):                    # the tailsitter: params/tailsitter.param, standing on the tail
+        profile, env["VTOL"] = profile[:-len("-vtol")], "1"
+    log = open(os.path.join(ROOT, ".cache", "sitl-test-%s.log" % request.param), "w")
     proc = subprocess.Popen([os.path.join(ROOT, "sim", "run_sitl.sh"), profile], stdout=log,
-                            stderr=subprocess.STDOUT, start_new_session=True)
+                            stderr=subprocess.STDOUT, start_new_session=True, env=env)
     time.sleep(2)
     yield profile
     os.killpg(proc.pid, signal.SIGKILL)   # SITL ignores SIGTERM
@@ -310,6 +313,25 @@ def test_groundtest_passes_on_correct_setup(sitl):
     v = Vehicle("sitl", timeout=60)
     assert wait_until(v, lambda: ekf_ready(v), 90)
     pilot = ScriptedPilot()
+    results = GT.run(v, v.fetch_params(), ui=pilot)
+    failed = [r for r in results if r.status != GT.PASS]
+    assert not failed, "\n".join(pilot.log)
+    v.close()
+
+
+class ScriptedTailsitterPilot(ScriptedPilot):
+    """The same for the tailsitter: AETR sticks, held level for the tail check and standing for the hover steps."""
+    ACTIONS = dict(ScriptedPilot.ACTIONS,
+                   roll_right=dict(rc_1=1900), yaw_right=dict(rc_4=1900),
+                   level=dict(tilt=[0, 0]), stand=dict(tilt=[0, 90]))
+
+
+@pytest.mark.parametrize("sitl", ["pilot-vtol"], indirect=True)
+def test_groundtest_passes_on_tailsitter(sitl):
+    from ensavid.gcs import groundtest as GT
+    v = Vehicle("sitl", timeout=60)
+    assert wait_until(v, lambda: ekf_ready(v), 90)
+    pilot = ScriptedTailsitterPilot()
     results = GT.run(v, v.fetch_params(), ui=pilot)
     failed = [r for r in results if r.status != GT.PASS]
     assert not failed, "\n".join(pilot.log)

@@ -161,6 +161,7 @@ class Aircraft:
         self.pitot = 0.0         # what the nose pitot sees (true airspeed, flow angle losses applied)
         self.hand_tilt = None    # (roll, pitch) in rad while held on the ground, for bench tests
         self._held = None        # attitude of the airframe in the hand (roll, pitch, yaw)
+        self._held_pos = None
         if self.af.ground["type"] == "contacts":
             # standing on the contact points (the tail), lowest point just touching the ground
             self.q = vec.q_from_euler(0.0, math.radians(self.af.ground.get("start_pitch_deg", 90.0)), yaw)
@@ -337,37 +338,47 @@ class Aircraft:
                 self._ground_constraint(h)
             else:
                 self.on_ground = False
+        elif self.hand_tilt is not None:        # standing airframe picked up and held by hand
+            self._hand_hold(h)
 
         # battery
         self.soc = max(0.0, self.soc - self.current * h / 3600.0 / (af.battery["capacity_mah"] / 1000.0))
         self.voltage = self._ocv() - self.current * af.battery["internal_resistance_ohm"]
+
+    def _hand_hold(self, h):
+        """Someone holds the airframe and tilts it by hand on the bench (wheels or standing on the tail)."""
+        # rotate smoothly with matching body rates, so the gyros (and the EKF) see the motion; the hand
+        # keeps its own attitude and position, so nothing the integrator did in between leaks into the sensors
+        if self._held is None:
+            self._held = vec.q_to_euler(self.q)
+            self._held_pos = self.pos
+        h_roll, h_pitch, h_yaw = self._held
+        step = HAND_TILT_RATE * h
+        new_roll = h_roll + max(-step, min(step, self.hand_tilt[0] - h_roll))
+        new_pitch = h_pitch + max(-step, min(step, self.hand_tilt[1] - h_pitch))
+        self._held = (new_roll, new_pitch, h_yaw)
+        self.q = vec.q_from_euler(new_roll, new_pitch, h_yaw)
+        self.omega = ((new_roll - h_roll) / h, (new_pitch - h_pitch) / h, 0.0)
+        self.vel = (0.0, 0.0, 0.0)
+        self.pos = self._held_pos
+        self.on_ground = True
+        wheels = self.af.ground["type"] != "contacts"
+        if wheels and self.hand_tilt == (0.0, 0.0) and abs(new_roll) < 1e-3 and abs(new_pitch) < 1e-3:
+            self.hand_tilt = None               # released level: back on the wheels, at rest
+            self._held = None
+            self.q = vec.q_from_euler(0.0, 0.0, h_yaw)
+            self.omega = (0.0, 0.0, 0.0)
 
     def _ground_constraint(self, h):
         """Keep the airframe on its wheels: no sinking, wings level, no sideways slip, nose not below level."""
         self.on_ground = True
         self.pos = (self.pos[0], self.pos[1], 0.0)
         self.vel = (self.vel[0], self.vel[1], min(0.0, self.vel[2]))
+        if self.hand_tilt is not None:
+            self._hand_hold(h)
+            return
         roll, pitch, yaw = vec.q_to_euler(self.q)
         p, q, r = self.omega
-        if self.hand_tilt is not None:          # someone tilts the airframe by hand on the bench
-            # rotate smoothly with matching body rates, so the gyros (and the EKF) see the motion; the hand
-            # keeps its own attitude, so nothing the integrator did in between leaks into the gyro rates
-            if self._held is None:
-                self._held = (roll, pitch, yaw)
-            h_roll, h_pitch, h_yaw = self._held
-            step = HAND_TILT_RATE * h
-            new_roll = h_roll + max(-step, min(step, self.hand_tilt[0] - h_roll))
-            new_pitch = h_pitch + max(-step, min(step, self.hand_tilt[1] - h_pitch))
-            self._held = (new_roll, new_pitch, h_yaw)
-            self.q = vec.q_from_euler(new_roll, new_pitch, h_yaw)
-            self.omega = ((new_roll - h_roll) / h, (new_pitch - h_pitch) / h, 0.0)
-            self.vel = (0.0, 0.0, 0.0)
-            if self.hand_tilt == (0.0, 0.0) and abs(new_roll) < 1e-3 and abs(new_pitch) < 1e-3:
-                self.hand_tilt = None           # released level: back on the wheels, at rest
-                self._held = None
-                self.q = vec.q_from_euler(0.0, 0.0, h_yaw)
-                self.omega = (0.0, 0.0, 0.0)
-            return
         if pitch < 0.0:
             pitch, q = 0.0, max(0.0, q)
         r *= max(0.0, 1.0 - self.af.ground["yaw_damping"] * h)

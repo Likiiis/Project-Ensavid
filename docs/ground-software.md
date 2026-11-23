@@ -107,3 +107,16 @@ czeka na Enter i mierzy reakcję FC. Pojedyncze kroki: `--only sticks,modes`.
 Uwaga dla osi yaw: przy `RUDDER_ONLY` ster kierunku w FBWA łączy koordynację zakrętu (na postoju bardzo silną) z wyrównaniem przechyłu,
 więc reakcja ogona na przechylenie samolotu na stole bywa mała lub odwrotna. Asystent ją tylko pokazuje, a orientację sprawdza przez AHRS.
 Przebieg zweryfikowany w SITL ze skryptowym „pilotem” (`pytest -m sitl -k groundtest`), łącznie z wykryciem odwróconego kanału pitch.
+
+**Tailsitter** (`Q_TAILSIT_ENABLE` 1, czyli z `params/tailsitter.param`) asystent rozpoznaje sam. Różnice:
+
+| Krok | Na tailsitterze |
+|---|---|
+| sticks | układ AETR: roll na **CH1** |
+| modes | dół QHOVER, środek FBWA, góra RTL. Na stole przy domu ArduPlane od razu przechodzi z RTL w QRTL, to też jest zaliczone |
+| surfaces | samolot **leży poziomo, jak w locie**; reszta jak wyżej |
+| arm | samolot **stoi na ogonie**, uzbrajanie w QHOVER |
+| thrust | stoi na ogonie, QHOVER, pół gazu, **drążek kursu (CH4) w prawo → prawy silnik szybciej** (kurs w zawisie przez różnicę ciągu, łatka `0003`, `Q_TAILSIT_DTYAW`). Przy `Q_TAILSIT_DTYAW` 0 krok od razu nie przechodzi |
+
+Sprawdzone w SITL na modelu stojącym na ogonie (`VTOL=1`, „ręka” trzyma model poziomo albo pionowo): wszystkie kroki
+przechodzą, kurs w prawo daje prawemu silnikowi ok. +240 µs względem lewego.

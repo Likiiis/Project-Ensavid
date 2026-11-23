@@ -101,4 +101,4 @@ przechyłu (raz skończyło się upadkiem). Z łatką kurs trzyma się przez ca�
 ## Symulacja
 
 `VTOL=1 sim/run_sitl.sh pilot` uruchamia tailsittera: ładuje `params/tailsitter.param` i stawia model na ogonie.
-Testy SITL (`pytest -m sitl`) latają jeszcze w starym układzie (start z kół), do przeniesienia na VTOL.
+Testy SITL (`pytest -m sitl`) latają jeszcze w starym układzie (start z kół), do przeniesienia na VTOL; `groundtest` ma już wersję dla tailsittera (`-k groundtest_passes_on_tailsitter`).

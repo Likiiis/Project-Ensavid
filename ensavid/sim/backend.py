@@ -8,7 +8,7 @@ the pilot profile). Stick values are changed by sending JSON to the control port
 Also accepted: {"wind": [n, e, d]} in m/s (the direction the air moves), {"turbulence": 1.5} (gust
 standard deviation per axis, m/s), {"temperature_offset": 15} (degrees C above the standard atmosphere),
 {"soc": 0.5} (battery state of charge 0..1), {"tilt": [roll_deg, pitch_deg]} / {"tilt": null} (airframe
-held tilted on the ground) and {"rc_off": true} (transmitter switched off).
+held tilted on the ground, null lets go; standing on the tail [0, 90] holds it upright) and {"rc_off": true} (transmitter switched off).
 With --no-rc the vehicle only gets RC from MAVLink RC_CHANNELS_OVERRIDE, as with the ELRS
 MAVLink link in the laptop profile.
 """
@@ -69,7 +69,10 @@ class Backend:
             self.ac.soc = max(0.0, min(1.0, float(msg["soc"])))
         if "tilt" in msg:        # [roll_deg, pitch_deg] held on the ground, null to release
             t = msg["tilt"]
-            self.ac.hand_tilt = (0.0, 0.0) if t is None else (math.radians(t[0]), math.radians(t[1]))
+            if t is None and self.ac.af.ground["type"] == "contacts":
+                self.ac.hand_tilt, self.ac._held = None, None     # let go: back to the contact physics
+            else:
+                self.ac.hand_tilt = (0.0, 0.0) if t is None else (math.radians(t[0]), math.radians(t[1]))
         if "rc_off" in msg:      # transmitter switched off: stop sending RC
             self.rc_off = bool(msg["rc_off"])
         if self.rc is not None:

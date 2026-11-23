@@ -6,6 +6,10 @@ the tool checks the rest: the AHRS sees a hand tilt the right way round (board o
 counters a nose-down tilt with the same pitch servo direction as the stick commands nose up.
 The yaw servo's tilt response is only reported: with RUDDER_ONLY the rudder output also carries turn
 coordination (g*tan(roll)/V at the minimum airspeed), which dominates on the bench.
+
+On the tailsitter (Q_TAILSIT_ENABLE) the tail is checked in FBWA lying horizontal as in flight, arming happens in
+QHOVER standing on the tail, and the thrust step checks the hover heading control: yaw stick right speeds up the
+right motor (Q_TAILSIT_DTYAW, custom firmware patch 0003).
 """
 import math
 import time
@@ -40,7 +44,10 @@ class Context:
         self.roll_ch = int(params.get("RCMAP_YAW" if rudder_only else "RCMAP_ROLL", 4 if rudder_only else 1))
         self.pitch_ch = int(params.get("RCMAP_PITCH", 2))
         self.thr_ch = int(params.get("RCMAP_THROTTLE", 3))
+        self.yaw_ch = int(params.get("RCMAP_YAW", 4))
         self.mode_ch = int(params.get("FLTMODE_CH", 6))
+        self.tailsitter = params.get("Q_ENABLE", 0) >= 1 and params.get("Q_TAILSIT_ENABLE", 0) >= 1
+        self.low_mode = _mode_for_position(params, 1)
         self.arm_ch = next((ch for ch in range(1, 17) if int(params.get("RC%d_OPTION" % ch, 0)) == 153), None)
         self.profile = P.detect_profile(params)
         self.left_motors, self.right_motors = P.motor_outputs(params)
@@ -145,7 +152,10 @@ def step_mode_switch(c):
     for key, label, pos in (("mode_low", "LOW", 1), ("mode_mid", "MIDDLE", 4), ("mode_high", "HIGH", 6), ("mode_low", "LOW", 1)):
         c.do(key, "mode switch (CH%d) %s" % (c.mode_ch, label))
         want = _mode_for_position(c.p, pos)
-        ok = c.v.wait_for("HEARTBEAT", 3, lambda m: mavutil.mode_string_v10(m) == want) is not None or c.v.mode == want
+        # a quadplane switched to RTL while in VTOL near home (on the bench) goes straight to QRTL
+        accept = {want, "QRTL"} if c.tailsitter and want == "RTL" else {want}
+        ok = (c.v.wait_for("HEARTBEAT", 3, lambda m: mavutil.mode_string_v10(m) in accept) is not None
+              or c.v.mode in accept)
         seen.append("%s=%s" % (label, c.v.mode))
         if not ok:
             problems.append("%s: expected %s, got %s" % (label, want, c.v.mode))
@@ -153,7 +163,9 @@ def step_mode_switch(c):
 
 
 def step_surfaces(c):
-    c.do("mode_mid", "mode switch MIDDLE (FBWA), sticks centred, hold the airframe LEVEL")
+    level = "hold the airframe LEVEL" + (", lying horizontal as in flight" if c.tailsitter else "")
+    c.do("level", level)
+    c.do("mode_mid", "mode switch MIDDLE (FBWA), sticks centred")
     if c.v.mode != "FBWA":
         return Result(FAIL, "tail surfaces", "not in FBWA (mode %s)" % c.v.mode)
     pitch_ch, yaw_ch = 5, 6
@@ -178,7 +190,7 @@ def step_surfaces(c):
     t_pitch = c.servo(pitch_ch) - base_p
     att_roll = _hold_tilt(c, "tilt_left_down", "hold the airframe about 20 deg LEFT WING DOWN", "roll")
     t_yaw = c.servo(yaw_ch) - base_y
-    _hold_tilt(c, "level", "hold the airframe LEVEL again", "roll")
+    _hold_tilt(c, "level", level + " again", "roll")
     if att_pitch > -10:
         problems.append("AHRS shows pitch %+.0f deg for a nose-down tilt: check AHRS_ORIENTATION and the board arrow" % att_pitch)
     if att_roll > -10:
@@ -211,8 +223,10 @@ def step_arm_switch(c):
     if not _props_off(c, "props_off_arm"):
         return Result(SKIP, "arm switch", "propellers not confirmed removed")
     c.v.statustext.clear()
-    c.do("mode_low", "mode switch LOW (MANUAL), throttle DOWN")
-    c.ui.say("   waiting for the pre-arm checks (keep the airframe still and level)...")
+    if c.tailsitter:
+        c.do("stand", "stand the airframe on its TAIL as for take-off and keep it still")
+    c.do("mode_low", "mode switch LOW (%s), throttle DOWN" % c.low_mode)
+    c.ui.say("   waiting for the pre-arm checks (keep the airframe still)...")
     if not _wait_prearm(c):
         prearm = sorted({t for t in c.v.statustext if "PreArm" in t})
         return Result(FAIL, "arm switch", "pre-arm checks never passed: %s" % ("; ".join(prearm) or "no reason received"))
@@ -233,6 +247,8 @@ def step_diff_thrust(c):
         return Result(FAIL, "differential thrust", "no ThrottleLeft (73) and ThrottleRight (74) outputs in SERVOn_FUNCTION")
     if c.arm_ch is None or not _props_off(c, "props_off_thrust"):
         return Result(SKIP, "differential thrust", "needs the arm switch and removed propellers")
+    if c.tailsitter:
+        return _hover_yaw_thrust(c)
     c.do("mode_low", "mode switch LOW (MANUAL)")
     _wait_prearm(c)
     c.do("arm_up", "flip the ARM switch UP")
@@ -249,6 +265,34 @@ def step_diff_thrust(c):
         return Result(FAIL, "differential thrust",
                       "roll right did not speed up the left motor (split %+.0f us): swap 73/74 or check RUDD_DT_GAIN" % gained)
     return Result(PASS, "differential thrust", "roll right: left motor %+.0f us faster than right" % gained)
+
+
+def _hover_yaw_thrust(c):
+    """Tailsitter: in QHOVER the yaw stick turns the airframe about the thrust axis through the thrust split."""
+    step = "hover yaw thrust"
+    dtyaw = c.p.get("Q_TAILSIT_DTYAW")
+    if not dtyaw:
+        return Result(FAIL, step, "Q_TAILSIT_DTYAW is %s: the hover heading is not controlled (needs the custom "
+                                  "firmware, patch 0003, and params/tailsitter.param)" % dtyaw)
+    c.do("stand", "stand the airframe on its TAIL and keep it still")
+    c.do("mode_low", "mode switch LOW (%s), throttle DOWN" % c.low_mode)
+    _wait_prearm(c)
+    c.do("arm_up", "flip the ARM switch UP")
+    if not c.v.armed:
+        return Result(FAIL, step, "could not arm")
+    c.do("throttle_half", "throttle stick to about HALF (the motors speed up)")
+    centre_split = c.thrust_split()
+    c.do("yaw_right", "hold the YAW stick (CH%d) fully RIGHT" % c.yaw_ch)
+    right_split = c.thrust_split()
+    c.do("throttle_down", "centre the yaw stick, throttle DOWN")
+    c.do("arm_down", "flip the ARM switch DOWN")
+    right_faster = centre_split - right_split      # split = left minus right
+    expected = _sign(dtyaw)                        # +1: yaw right speeds up the right motor
+    if abs(right_faster) < SERVO_US / 2 or _sign(right_faster) != expected:
+        return Result(FAIL, step, "yaw right moved the right motor %+.0f us against the left, expected %s: check the "
+                                  "propeller directions (docs/wiring.md) and the sign of Q_TAILSIT_DTYAW"
+                      % (right_faster, "faster" if expected > 0 else "slower"))
+    return Result(PASS, step, "yaw right: right motor %+.0f us against the left" % right_faster)
 
 
 def step_failsafe(c):

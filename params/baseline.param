@@ -107,6 +107,14 @@ ARSPD_USE,1
 ARSPD_BUS,0
 GPS1_TYPE,1
 AHRS_EKF_TYPE,3
+# Normal sensor sources (firmware defaults, listed so params/bench/no-gnss.param can be undone by a plain push):
+# compass on, EKF3 position and velocity from GPS, heading from the compass, height from the barometer.
+COMPASS_ENABLE,1
+COMPASS_USE,1
+EK3_SRC1_POSXY,3
+EK3_SRC1_VELXY,3
+EK3_SRC1_VELZ,3
+EK3_SRC1_YAW,1
 AHRS_ORIENTATION,0
 
 # --- Conservative first-flight limits

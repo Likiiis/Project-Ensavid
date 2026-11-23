@@ -32,11 +32,18 @@ def _layers(sim):
     return P.sim_layers() if sim else True
 
 
-def _expected(profile, sim):
+def _expected(profile, sim, extra=()):
     exp = P.expected(profile, _layers(sim))
     if sim:
         exp.update(P.load(os.path.join(ROOT, "sim", "sitl.param")))
+    for path in extra or ():
+        exp.update(P.load(path))
     return exp
+
+
+def _describe(profile, args):
+    extra = "".join(" + %s" % os.path.basename(p) for p in (getattr(args, "extra", None) or ()))
+    return P.describe(profile, _layers(args.sim)) + extra
 
 
 def cmd_params_diff(v, args):
@@ -45,8 +52,8 @@ def cmd_params_diff(v, args):
     if profile is None:
         print("cannot detect the profile from SERIAL1_PROTOCOL; pass --profile")
         return 2
-    differences = P.diff(_expected(profile, args.sim), actual)
-    print("expected: %s, %d parameters on the vehicle" % (P.describe(profile, _layers(args.sim)), len(actual)))
+    differences = P.diff(_expected(profile, args.sim, args.extra), actual)
+    print("expected: %s, %d parameters on the vehicle" % (_describe(profile, args), len(actual)))
     for name, want, have in differences:
         print("  %-18s vehicle=%-10s repo=%g" % (name, "missing" if have is None else "%g" % have, want))
     print("no differences" if not differences else "%d difference(s)" % len(differences))
@@ -59,14 +66,15 @@ def cmd_params_push(v, args):
         print("refusing to write parameters while armed")
         return 2
     actual = v.fetch_params()
-    differences = [d for d in P.diff(_expected(args.profile, args.sim), actual) if d[2] is not None]
-    missing = [d[0] for d in P.diff(_expected(args.profile, args.sim), actual) if d[2] is None]
+    expected = _expected(args.profile, args.sim, args.extra)
+    differences = [d for d in P.diff(expected, actual) if d[2] is not None]
+    missing = [d[0] for d in P.diff(expected, actual) if d[2] is None]
     later = ("%d parameter(s) do not exist on the vehicle yet: %s\n"
              "Many appear only after an enable parameter takes effect (Q_ENABLE, then Q_TAILSIT_ENABLE): reboot the\n"
              "flight controller and run the same command again until this list stops shrinking. What is left then is\n"
              "not in this firmware." % (len(missing), ", ".join(missing[:8]) + (" ..." if len(missing) > 8 else "")))
     if not differences:
-        print("vehicle already matches %s" % P.describe(args.profile, _layers(args.sim)))
+        print("vehicle already matches %s" % _describe(args.profile, args))
         if missing:
             print(later)
         return 0
@@ -210,10 +218,15 @@ def build_parser():
     psub = p.add_subparsers(dest="action", required=True)
     d = psub.add_parser("diff")
     d.add_argument("--profile", choices=sorted(P.PROFILES))
+    d.add_argument("--extra", action="append", metavar="FILE",
+                   help="also expect this file on top, e.g. params/bench/no-gnss.param (repeatable)")
     d.set_defaults(func=cmd_params_diff)
     w = psub.add_parser("push")
     w.add_argument("--profile", choices=sorted(P.PROFILES), required=True)
     w.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+    w.add_argument("--extra", action="append", metavar="FILE",
+                   help="write this file on top, e.g. params/bench/no-gnss.param for bench tests without GPS/compass; "
+                        "a later push without it restores the normal values")
     w.set_defaults(func=cmd_params_push)
 
     f = sub.add_parser("preflight", help="automated pre-flight checks")

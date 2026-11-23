@@ -29,6 +29,19 @@ Pliki dla 4.7.1 (target `MatekF405-Wing`):
 
 ## 4. GROUND TESTS
 
+### Bez modułu GPS/kompasu (tylko na stole, śmigła zdjęte)
+
+Do testów silników, ogona i uzbrajania, zanim GPS z kompasem działa:
+```
+python -m ensavid.gcs.cli --link usb params push --profile pilot --extra params/bench/no-gnss.param
+```
+Potem restart FC. Wyłącza GPS i kompas, EKF3 liczy bez pozycji i kursu, pomija tylko test GPS przed uzbrojeniem
+(`params/bench/no-gnss.param`). Uzbrajanie: CH6 w górze (QHOVER), gaz na dole, CH5. Na ziemi silniki stoją na biegu
+jałowym, dopóki drążek gazu nie przekroczy ok. 1/3 (sprawdzone w SITL). Kierunki obrotów bez uzbrajania: QGC → *Motors*
+(Motor 1 prawy, Motor 3 lewy). **Do lotu nie:** nie ma RTL, QRTL, QLOITER ani misji. Powrót do normalnych ustawień:
+ten sam `params push --profile pilot` bez `--extra`, restart FC, `params diff` pokazuje `no differences`.
+
+
 Większość punktów poniżej przeprowadzi i sprawdzi `ensavid --link usb groundtest` (śmigła zdjęte, patrz `docs/ground-software.md`).
 
 - [ ] Nadajnik (tailsitter): zwykły układ AETR bez miksera, **CH1 roll, CH2 pitch, CH3 gaz, CH4 yaw** (`docs/vtol.md`; stary układ bez zawisu: roll na CH4), **CH5 przełącznik uzbrajania (2-poz.), CH6 przełącznik trybów (3-poz.)**; sprawdź w sofcie, że kanały zgadzają się z `RCMAP_*`. ELRS: ten sam bind phrase w nadajniku i RP1 V2, link działa, odbiornik widoczny na `SERIAL1`, *Link Mode* zgodny z profilem

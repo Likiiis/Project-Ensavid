@@ -1,0 +1,22 @@
+# Bench tests without the GPS/compass module (motors, surfaces, arming), props OFF. Not for flight.
+#
+#   python -m ensavid.gcs.cli --link usb params push --profile pilot --extra params/bench/no-gnss.param
+#   reboot the flight controller (GPS1_TYPE and COMPASS_ENABLE take effect after a reboot)
+# Back to normal: the same push without --extra, then reboot. Every parameter here has its normal value in
+# params/baseline.param, so the plain push puts it back.
+#
+# Without GPS and compass the EKF has no position and no heading reference: QHOVER/FBWA attitude works, RTL, QRTL,
+# QLOITER, AUTO and GUIDED do not, and the heading slowly drifts. Checked in SITL (VTOL=1): arms in QHOVER with the
+# CH5 switch; on the ground the motors stay at idle until the throttle stick is above about a third.
+
+# no GPS, no compass
+GPS1_TYPE,0
+COMPASS_ENABLE,0
+COMPASS_USE,0
+# EKF3 without GPS position/velocity and without a heading source; height from the barometer as normal
+EK3_SRC1_POSXY,0
+EK3_SRC1_VELXY,0
+EK3_SRC1_VELZ,0
+EK3_SRC1_YAW,0
+# skip only the GPS arming check (bit 3 = 8): without GPS there is no fix and no home, which it also checks
+ARMING_SKIPCHK,8

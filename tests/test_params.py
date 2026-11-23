@@ -63,3 +63,13 @@ def test_mav2_parameters_are_not_missing_with_the_receiver_on_serial1():
     assert P.diff(pilot, on_board) == []
     missing = [d[0] for d in P.diff(laptop, {k: v for k, v in laptop.items() if not k.startswith("MAV2_")})]
     assert "MAV2_RAW_SENS" in missing                                           # laptop profile needs them
+
+
+def test_bench_layer_can_be_undone_by_a_plain_push():
+    # every bench parameter has a normal value in the files a plain push writes
+    bench = P.load(P.os.path.join(P.ROOT, "params", "bench", "no-gnss.param"))
+    normal = P.expected("pilot")
+    assert set(bench) <= set(normal)
+    assert normal["GPS1_TYPE"] == 1 and normal["EK3_SRC1_YAW"] == 1 and bench["GPS1_TYPE"] == 0
+    # and the bench directory is not picked up as a layer
+    assert not any("bench" in p for p in P.LAYERS)

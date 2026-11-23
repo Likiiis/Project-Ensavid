@@ -8,6 +8,7 @@ cd "$ROOT"
 [ -f .venv/bin/activate ] && . .venv/bin/activate
 python3 tools/check_params.py
 python3 tools/check_params.py sim/sitl.param
+python3 tools/check_params.py params/bench/*.param
 bash -n sim/run_sitl.sh sim/get_sitl.sh firmware/build.sh tools/check.sh tools/doctor.sh
 python3 -m pytest -q
 if [ "${1:-}" = "--sitl" ]; then

@@ -1,0 +1,15 @@
+# Tail servos (JX PDI-6221MG, 270 deg version) over their whole travel, 500-2500 us, for bench checks of the gimbal.
+# Not for flight: the model and the gains assume +-20 deg at the gimbal for the default 1100-1900 us, and with this
+# layer the same stick or controller output turns the servo about 2.5 times further. Measure the gimbal angle at full
+# stick in MANUAL, then the final SERVO5/6_MIN/MAX for +-20 deg go into baseline.param.
+#
+#   python -m ensavid.gcs.cli --link usb params push --profile pilot --extra params/bench/no-gnss.param --extra params/bench/servo-full-range.param
+# No reboot needed. Back to normal: the same push without this --extra (1100/1500/1900 from baseline.param).
+# 500-2500 is outside the documented 800-2200 range, ArduPilot does not clamp it (SRV_Channel.cpp, 4.7.1).
+# check_params: beyond-range SERVO5_MIN SERVO5_MAX SERVO6_MIN SERVO6_MAX
+SERVO5_MIN,500
+SERVO5_MAX,2500
+SERVO5_TRIM,1500
+SERVO6_MIN,500
+SERVO6_MAX,2500
+SERVO6_TRIM,1500

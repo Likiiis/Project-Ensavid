@@ -132,9 +132,23 @@ def parse_file(path):
     return entries, errors
 
 
-def check_file(path, meta, errors, warnings):
+BEYOND_RANGE = "# check_params: beyond-range"
+
+
+def beyond_range(path):
+    """Names a file explicitly allows outside the documented range: '# check_params: beyond-range NAME ...'."""
+    names = set()
+    with open(path) as f:
+        for line in f:
+            if line.startswith(BEYOND_RANGE):
+                names.update(line[len(BEYOND_RANGE):].split())
+    return names
+
+
+def check_file(path, meta, errors, warnings, notes=None):
     entries, errs = parse_file(path)
     errors.extend(errs)
+    allowed = beyond_range(path)
     seen, out = {}, {}
     for n, name, raw in entries:
         where = "%s:%d: %s" % (os.path.relpath(path, ROOT), n, name)
@@ -157,7 +171,12 @@ def check_file(path, meta, errors, warnings):
         if m["renamed"]:
             warnings.append("%s: documentation mentions a rename; check for a newer name" % where)
         if m["range"] and not (m["range"][0] <= value <= m["range"][1]):
-            errors.append("%s: %s outside range %s..%s" % (where, raw, *m["range"]))
+            text = "%s: %s outside range %s..%s" % (where, raw, *m["range"])
+            if name in allowed:
+                if notes is not None:
+                    notes.append(text + " (allowed by the file)")
+            else:
+                errors.append(text)
         # Short enum lists are often partial (e.g. pin numbers), so only warn on longer ones.
         if len(m["values"]) >= 3 and not m["bitmask"]:
             if raw not in m["values"] and ("%g" % value) not in m["values"]:
@@ -185,12 +204,11 @@ def main():
                     if f.endswith(".param") and f != "baseline.param")
     files = args.files or [base] + layers + profiles
 
-    errors, warnings, parsed = [], [], {}
+    errors, warnings, parsed, notes = [], [], {}, []
     for path in files:
-        parsed[path] = check_file(path, meta, errors, warnings)
+        parsed[path] = check_file(path, meta, errors, warnings, notes)
 
     # A layer may override the baseline on purpose (listed); a profile must not override either.
-    notes = []
     if base in parsed:
         for path in parsed:
             if path in layers:

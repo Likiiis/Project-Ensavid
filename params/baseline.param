@@ -12,7 +12,7 @@
 # (S5 = pitch axis, S6 = yaw axis). Roll is flown through yaw (RUDDER_ONLY) and supported by
 # differential thrust of 2 tractor motors, one on each side, shafts pointing forward
 # (left = ThrottleLeft, right = ThrottleRight).
-# Gear: Matek M10Q-5883 GPS/compass on SERIAL3 + I2C2, Matek ASPD-4525 pitot on I2C1,
+# Gear: Matek M10Q-5883 GPS/compass on SERIAL3 + I2C2, Matek ASPD-4525 pitot on I2C2 too,
 # RadioMaster RP1 V2 ELRS on SERIAL1 (CRSF or MAVLink, set by the profile), 2x AM32 ESC on DShot, powered from the FC ESC pads.
 
 # --- Serial ports (SERIAL0=USB, 1=USART1 R1/T1, 3=USART3 R3/T3, 6=USART6 R6/T6)
@@ -116,11 +116,11 @@ YAW2SRV_DAMP,0.5
 RUDD_DT_GAIN,20
 
 # --- Sensors / estimator
-# Pitot on the DA1/CL1 pads = I2C1 = ArduPilot bus 0 (hwdef I2C_ORDER I2C1 I2C2), shared with the
-# onboard barometer (0x76, pitot 0x28). The compass has I2C2 (DA2/CL2) to itself. Needs a reboot.
+# Pitot plugged into the board's I2C2 connector (DA2/CL2) = ArduPilot bus 1 (hwdef I2C_ORDER I2C1 I2C2), next to
+# the compass (QMC5883L 0x0D, pitot 0x28: no clash). On bus 0 it reported "MS4525[0]: no sensor found". Needs a reboot.
 ARSPD_TYPE,1
 ARSPD_USE,1
-ARSPD_BUS,0
+ARSPD_BUS,1
 GPS1_TYPE,1
 AHRS_EKF_TYPE,3
 # Normal sensor sources (firmware defaults, listed so params/bench/no-gnss.param can be undone by a plain push):

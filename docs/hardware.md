@@ -4,7 +4,7 @@
 |---|---|---|
 | Matek F405-Wing V2 | kontroler lotu | zasilanie 9–30 V; pakiet 3S (progi baterii w baseline: 10,5 V ostrzeżenie, 9,9 V krytyczne) |
 | Matek M10Q-5883 | GPS (u-blox M10) + kompas QMC5883L | TX/RX → R3/T3 (`SERIAL3`); SDA/SCL → `DA2/CL2` (I2C2); 5 V i GND z płytki |
-| Matek ASPD-4525 | pitot, czujnik MS4525 | SDA/SCL → `DA1/CL1` (I2C1, razem z barometrem płytki), `ARSPD_BUS=0`; 5 V i GND z płytki |
+| Matek ASPD-4525 | pitot, czujnik MS4525 | wtyczka w złącze I2C płytki: `DA2/CL2` (I2C2, razem z kompasem), `ARSPD_BUS=1`; 5 V i GND z płytki |
 | RadioMaster RP1 V2 ELRS 2.4 GHz | odbiornik ELRS (CRSF albo MAVLink) | TX odbiornika → R1, RX odbiornika → T1 (`SERIAL1`), 5 V i GND |
 | 2× Skystars Jupiter 35A | regulatory | sygnał → wyjście 1 (lewy) i 2 (prawy), zasilanie z padów ESC na FC |
 | 2× A2212 1400KV | silniki (do wymiany) | po jednym na stronę, ciągnące: wały i ciąg skierowane do przodu. **Za słabe do pionowego startu**: ok. 0,7 kgf na 3S ze śmigłem 8", czyli ciąg do ciężaru ok. 1,0. Wymaganie dla nowych w sekcji niżej |

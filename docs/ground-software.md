@@ -34,7 +34,7 @@ python3 -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]'
 | `ensavid --link elrs mode AUTO` | zmiana trybu (FBWA, AUTO, RTL, LOITER, GUIDED, …) |
 | `ensavid --link elrs goto LAT LON ALT` | „leć tutaj” w GUIDED (wysokość względem startu) |
 | `ensavid --link elrs arm` / `disarm` | uzbrojenie (pyta o potwierdzenie) / rozbrojenie (odmawia w ruchu bez `--force`) |
-| `ensavid --link usb params get RC2_REVERSED` / `params set RC2_REVERSED 1` | odczyt jednego lub kilku parametrów i zapis jednego (odmawia, gdy samolot jest uzbrojony), bez szukania w QGC |
+| `ensavid --link usb params get RC2_REVERSED` / `params set RC2_REVERSED 1` | odczyt jednego lub kilku parametrów i zapis jednego (odmawia, gdy samolot jest uzbrojony, i gdy zakres serw ogona wyszedłby poza ±25°), bez szukania w QGC |
 | `ensavid --link usb groundtest` | asystent testów na ziemi (śmigła zdjęte): prowadzi krok po kroku i sprawdza wynik na danych z FC |
 | `ensavid --link usb gnss` | czy moduł GPS/kompas jest wykryty: przez 10 s (`--time`) pokazuje fix i liczbę satelitów, sprawdza `GPS1_TYPE`/`SERIAL3_PROTOCOL` i obecność kompasu, podpowiada, co sprawdzić (bateria, bo moduł jest na padzie `5V`; skrzyżowane TX/RX; I²C). Przy wgranej warstwie `no-gnss` GPS jest wyłączony: najpierw `params set GPS1_TYPE 1` i `COMPASS_ENABLE 1`, restart FC |
 | `ensavid --link usb orient` | orientacja płytki FC z grawitacji: samolot leży poziomo jak w locie, potem stoi na ogonie; wylicza `AHRS_ORIENTATION` (dowolny obrót o 90°/45° z ArduPilota) i podaje komendę. Po zmianie: restart FC, kalibracja akcelerometru, Level Horizon i kompas. Wartość trzeba też wpisać do `baseline.param`, bo inaczej `params push` ją cofnie |

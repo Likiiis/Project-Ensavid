@@ -8,7 +8,7 @@
 | RadioMaster RP1 V2 ELRS 2.4 GHz | odbiornik ELRS (CRSF albo MAVLink) | TX odbiornika → R1, RX odbiornika → T1 (`SERIAL1`), 5 V i GND |
 | 2× Skystars Jupiter 35A | regulatory | sygnał → wyjście 1 (lewy) i 2 (prawy), zasilanie z padów ESC na FC |
 | 2× A2212 1400KV | silniki (do wymiany) | po jednym na stronę, ciągnące: wały i ciąg skierowane do przodu. **Za słabe do pionowego startu**: ok. 0,7 kgf na 3S ze śmigłem 8", czyli ciąg do ciężaru ok. 1,0. Wymaganie dla nowych w sekcji niżej |
-| 2× DIYmore DM 8120MG (20 kg, 270°, cyfrowe; ze zdjęcia na stole, wcześniej w dokumentacji JX PDI-6221MG) | serwa ogona | wyjście 5 (oś pitch) i 6 (oś yaw). Przy domyślnym zakresie wyjścia 1100–1900 µs serwo obraca się o część swoich 270°; liczy się kąt na gimbalu: model i wzmocnienia zakładają ±20° przy 1100/1900 µs |
+| 2× DIYmore DM 8120MG (20 kg, 270° na 500–2500 µs, cyfrowe) | serwa ogona | wyjście 5 (oś pitch) i 6 (oś yaw), napęd gimbala bezpośrednio. Zakres pracy `SERVOn_TRIM` ±149 µs = ±20° (na tym strojono regulatory), **twardy limit ±25° (±185 µs) w firmware** (łatka `0005`) |
 
 ## Wymaganie dla silników (tailsitter: pionowy start i lądowanie na ogonie)
 

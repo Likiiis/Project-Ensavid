@@ -32,6 +32,7 @@ Wynik: `.cache/firmware-out/`
 | `0002-waf-gcc16-warnings.patch` | tylko system budowania: na GCC 16.2+ (np. Fedora 44) trzy znane fałszywe ostrzeżenia (`maybe-uninitialized`, `format-truncation`, `array-bounds`) zostają ostrzeżeniami, jak w 4.7.1 dla GCC 14.0–16.1; bez tego build SITL staje na `AC_PID.cpp` | kod wynikowy bez zmian; build płytki (gcc-arm 10) nie jest dotknięty |
 | `0003-tailsitter-yaw-diff-thrust.patch` | tailsitter: `Q_TAILSIT_DTYAW` (−1…1) kieruje wyjście kursu VTOL na różnicę ciągu silników, `Q_TAILSIT_DTYRUD` (0…2) dokłada ster, który znosi uboczny przechył tej różnicy | 0, czyli bez zmiany zachowania |
 | `0004-tailsitter-motor-test.patch` | poprawka błędu: test silników z QGC/Mission Planner (*Motors*) działa na tailsitterze | dotyczy tylko trwającego testu silników |
+| `0005-tail-servo-hard-limit.patch` | twardy limit serw ogona: wyjścia ster wysokości (19) i kierunku (21) nigdy dalej niż ±185 µs (±25° przy serwie 270°) od `SERVOn_TRIM` | zawsze włączone, bez parametru |
 
 `ROLL_DT_GAIN` pozwala stroić udział silników w skręcie osobno od ogona. Różnica ciągu daje moment yaw, a na tym płatowcu
 (skrzydło bez wzniosu, silniki tuż przed skrzydłem) także przechył: przez strumień śmigła na skrzydle i moment reakcyjny śmigieł.
@@ -72,6 +73,19 @@ W SITL bez łatki oba wyjścia stoją na 1100 przy każdym przycisku. Z łatką 
 dokładnie zadaną wartość (15 % → 1150), a wyjście 1 stoi na 1000. Przycisk C działa odwrotnie. Uzbrajanie i gaz
 w QHOVER działają po staremu. Sprawdza to `ensavid motortest` (`docs/ground-software.md`): rozpoznaje też firmware
 bez tej łatki.
+
+### Twardy limit serw ogona (`0005`)
+
+Ogon siedzi na gimbalu poruszanym bezpośrednio przez dwa serwa 270° (DIYmore DM 8120MG, 500–2500 µs, czyli 7,4 µs na
+stopień). Ponad ok. 25° gimbal i stery wchodzą w kłopoty, a samo `SERVOn_MIN/MAX` może zmienić każdy, kto ma stację
+naziemną. Łatka obcina wyjście tuż przed wysłaniem do serwa (`SRV_Channel::output_ch()`) do `SERVOn_TRIM` ±185 µs.
+Przez to miejsce przechodzi wszystko: regulatory i miksery w każdym trybie, MANUAL, test serw, przepisanie kanału RC
+i skrypty. Wartość jest stała w kodzie, więc żaden parametr jej nie poszerzy. Przesunięcie `SERVOn_TRIM` przesuwa okno,
+ale go nie poszerza.
+
+Normalny zakres w `baseline.param` to `SERVOn_TRIM` ±149 µs (±20°), na nim strojono regulatory w SITL. Dodatkowo
+`tools/check_params.py` odrzuca pliki z szerszym zakresem niż ±185 µs, a `ensavid params set/push` odmawia zapisu.
+W SITL z wymuszonym `SERVO5/6_MIN/MAX` = 500/2500 wyjścia zatrzymują się na 1315–1685 µs.
 
 ## Zasady dodawania łatek
 

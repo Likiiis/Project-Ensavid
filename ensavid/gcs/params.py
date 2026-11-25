@@ -14,6 +14,22 @@ LAYERS = sorted(p for p in glob.glob(os.path.join(ROOT, "params", "*.param")) if
 # SERIAL1_PROTOCOL identifies the active profile on the vehicle (23 = RCIN/CRSF, 2 = MAVLink2).
 PROFILE_BY_SERIAL1 = {23: "pilot", 2: "laptop"}
 THROTTLE_LEFT, THROTTLE_RIGHT = 73, 74     # SERVOn_FUNCTION of the left / right motor outputs
+TAIL_SERVO_FUNCTIONS = (19, 21)            # Elevator, Rudder: the tail gimbal servos
+TAIL_SERVO_LIMIT_US = 185                  # 25 deg of a 270 deg / 2000 us servo, the firmware's hard limit (patch 0005)
+
+
+def tail_servo_violations(params):
+    """Tail servo outputs whose SERVOn_MIN/MAX reach further than TAIL_SERVO_LIMIT_US from SERVOn_TRIM."""
+    bad = []
+    for n in range(1, 17):
+        if int(params.get("SERVO%d_FUNCTION" % n, 0)) not in TAIL_SERVO_FUNCTIONS:
+            continue
+        trim = params.get("SERVO%d_TRIM" % n, 1500.0)
+        low, high = params.get("SERVO%d_MIN" % n, 1100.0), params.get("SERVO%d_MAX" % n, 1900.0)
+        if trim - low > TAIL_SERVO_LIMIT_US or high - trim > TAIL_SERVO_LIMIT_US:
+            bad.append("SERVO%d %g..%g around trim %g is wider than +-%d us (25 deg)"
+                       % (n, low, high, trim, TAIL_SERVO_LIMIT_US))
+    return bad
 
 
 def load(path):

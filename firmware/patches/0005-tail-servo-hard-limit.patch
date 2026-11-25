@@ -1,0 +1,33 @@
+SRV_Channel: hard 25 deg limit on the tail gimbal servos
+
+The tail of this tailsitter sits on a 2-axis gimbal driven by two 270 deg
+servos (DIYmore DM 8120MG, 500-2500 us). Beyond about 25 deg the gimbal
+and the surfaces get into trouble, and SERVOn_MIN/MAX alone can be widened
+by anyone with a GCS.
+
+Clamp the elevator (19) and rudder (21) outputs in SRV_Channel::output_ch(),
+the last step before hal.rcout->write(), to SERVOn_TRIM +-185 us (25 deg).
+Every path to the output goes through it: the mixers, set_output_pwm(),
+RC passthrough, scripting. A PWM of 0 (output off) is left alone.
+
+diff --git a/libraries/SRV_Channel/SRV_Channel_aux.cpp b/libraries/SRV_Channel/SRV_Channel_aux.cpp
+--- a/libraries/SRV_Channel/SRV_Channel_aux.cpp
++++ b/libraries/SRV_Channel/SRV_Channel_aux.cpp
+@@ -96,6 +96,17 @@
+     }
+ #endif // HAL_BUILD_AP_PERIPH
+ 
++#ifndef HAL_BUILD_AP_PERIPH
++    // Project Ensavid: hard limit on the tail gimbal servos, whatever SERVOn_MIN/MAX, the flight mode, a motor or
++    // servo test, RC passthrough or a script asks for. 270 deg over 500-2500 us (7.4 us/deg): 185 us = 25 deg
++    // either side of SERVOn_TRIM. Only the elevator and rudder functions; 0 (output off) passes.
++    static const uint16_t TAIL_SERVO_LIMIT_US = 185;
++    if ((function.get() == k_elevator || function.get() == k_rudder) && output_pwm != 0) {
++        const int32_t trim = servo_trim.get();
++        output_pwm = (uint16_t)constrain_int32(output_pwm, trim - TAIL_SERVO_LIMIT_US, trim + TAIL_SERVO_LIMIT_US);
++    }
++#endif
++
+     if (!(SRV_Channels::disabled_mask & (1U<<ch_num))) {
+         hal.rcout->write(ch_num, output_pwm);
+     }

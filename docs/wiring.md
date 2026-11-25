@@ -77,7 +77,7 @@ Kierunek obrotu zmienia się zamianą dowolnych dwóch faz albo bez lutowania: b
 
 | # | Od | Do | Uwagi |
 |---|---|---|---|
-| K1 | serwo DM #1 (z O5) | oś pitch ogona | serwo 270°; zmierz kąt gimbala przy 1100 i 1900 µs (MANUAL, pełny drążek), cel ±20° (`SERVO5_MIN/MAX`) |
+| K1 | serwo DM #1 (z O5) | oś pitch ogona | serwo 270°; `SERVO5_TRIM` = położenie, w którym ster stoi prosto, `MIN/MAX` = TRIM ∓149 µs (±20°); firmware nie wypuści więcej niż ±185 µs (±25°) |
 | K2 | serwo DM #2 (z O6) | oś yaw ogona | j.w. (`SERVO6_MIN/MAX`) |
 
 ## 5. Piny wolne

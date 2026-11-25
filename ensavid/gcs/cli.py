@@ -78,6 +78,10 @@ def cmd_params_push(v, args):
         return 2
     actual = v.fetch_params()
     expected = _expected(args.profile, args.sim, args.extra)
+    bad = P.tail_servo_violations(dict(actual, **expected))
+    if bad:
+        print("refusing: the tail servos would go beyond the 25 deg limit: " + "; ".join(bad))
+        return 2
     differences = [d for d in P.diff(expected, actual) if d[2] is not None]
     missing = [d[0] for d in P.diff(expected, actual) if d[2] is None]
     later = ("%d parameter(s) do not exist on the vehicle yet: %s\n"
@@ -123,9 +127,18 @@ def cmd_params_set(v, args):
     if old is None:
         print("%s: no such parameter on the vehicle (or no answer)" % name)
         return 1
+    m = re.match(r"SERVO(\d+)_(MIN|MAX|TRIM|FUNCTION)$", name)
+    if m:
+        n = m.group(1)
+        current = {"SERVO%s_%s" % (n, k): v.get_param("SERVO%s_%s" % (n, k)) for k in ("MIN", "MAX", "TRIM", "FUNCTION")}
+        bad = P.tail_servo_violations(dict({k: x for k, x in current.items() if x is not None}, **{name: args.value}))
+        if bad:
+            print("refusing: " + "; ".join(bad) + ". Move SERVO%s_TRIM first, then MIN/MAX within +-%d us of it"
+                  % (n, P.TAIL_SERVO_LIMIT_US))
+            return 2
     ok = v.set_param(name, args.value)
     print("%s %g -> %g: %s" % (name, old, args.value, "OK" if ok else "FAILED"))
-    if ok and not re.match(r"RC\d+_", name):   # RCn_* apply at once, others (RCMAP_*, SERIAL*, ...) may need a reboot
+    if ok and not re.match(r"(RC\d+_|SERVO\d+_(MIN|MAX|TRIM|REVERSED)$)", name):   # these apply at once
         print("some parameters need a reboot of the flight controller to take effect")
     return 0 if ok else 1
 

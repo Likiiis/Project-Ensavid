@@ -110,10 +110,12 @@ def thrust_factor(af, airspeed):
 PWM_MIN, PWM_TRIM, PWM_MAX = 1100, 1500, 1900   # ArduPilot SERVOn_MIN / TRIM / MAX defaults: full travel, motor stop
 
 
-def _servo_norm(pwm):
+def _tail_angle(pwm, tail):
+    """Gimbal deflection in rad from the servo PWM: the servo angle itself (direct drive), within the hard limit."""
     if not pwm:
         return 0.0
-    return max(-1.0, min(1.0, (pwm - PWM_TRIM) / float(PWM_MAX - PWM_TRIM)))
+    limit = tail["limit_rad"]
+    return max(-limit, min(limit, (pwm - PWM_TRIM) / tail["us_per_rad"]))
 
 
 def _throttle_norm(pwm):
@@ -272,8 +274,8 @@ class Aircraft:
         """Advance the model by dt seconds with the given servo outputs (list of PWM, channel 1 first)."""
         tail = self.af.tail
         targets = [_throttle_norm(pwm[m["channel"] - 1]) for m in self.af.motors]
-        elev_target = _servo_norm(pwm[tail["pitch_channel"] - 1]) * tail["pitch_max_rad"]
-        rud_target = _servo_norm(pwm[tail["yaw_channel"] - 1]) * tail["yaw_max_rad"]
+        elev_target = _tail_angle(pwm[tail["pitch_channel"] - 1], tail)
+        rud_target = _tail_angle(pwm[tail["yaw_channel"] - 1], tail)
 
         n = max(1, int(math.ceil(dt / MAX_SUBSTEP)))
         h = dt / n

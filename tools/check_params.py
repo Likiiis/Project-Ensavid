@@ -184,6 +184,24 @@ def check_file(path, meta, errors, warnings, notes=None):
     return out
 
 
+TAIL_SERVO_FUNCTIONS = (19, 21)      # Elevator, Rudder: the tail gimbal servos
+TAIL_SERVO_LIMIT_US = 185            # 25 deg of a 270 deg / 2000 us servo, the firmware's hard limit (patch 0005)
+
+
+def tail_servo_errors(params, label):
+    """SERVOn_MIN/MAX of the tail servos further than TAIL_SERVO_LIMIT_US from SERVOn_TRIM."""
+    errors = []
+    for n in range(1, 17):
+        if int(params.get("SERVO%d_FUNCTION" % n, 0)) not in TAIL_SERVO_FUNCTIONS:
+            continue
+        trim = params.get("SERVO%d_TRIM" % n, 1500.0)
+        low, high = params.get("SERVO%d_MIN" % n, 1100.0), params.get("SERVO%d_MAX" % n, 1900.0)
+        if trim - low > TAIL_SERVO_LIMIT_US or high - trim > TAIL_SERVO_LIMIT_US:
+            errors.append("%s: SERVO%d %g..%g around trim %g is wider than +-%d us (25 deg, hard limit)"
+                          % (label, n, low, high, trim, TAIL_SERVO_LIMIT_US))
+    return errors
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("files", nargs="*")
@@ -231,6 +249,22 @@ def main():
         for path in others:
             for name in sorted(union - keys[path]):
                 errors.append("%s: %s is set by another profile but not here" % (os.path.relpath(path, ROOT), name))
+
+    # The tail gimbal servos may never be set wider than the firmware's hard limit (patch 0005), in any combination
+    # the tools load: baseline + layers alone, and with each profile or bench file on top.
+    def values(path):
+        if path in parsed:
+            return parsed[path]
+        return {name: float(raw) for _, name, raw in parse_file(path)[0]}
+    stack = {}
+    for path in [base] + layers:
+        stack.update(values(path))
+    combos = [("baseline + layers", stack)]
+    for path in files:
+        if path != base and path not in layers:
+            combos.append(("baseline + layers + " + os.path.relpath(path, ROOT), dict(stack, **values(path))))
+    for label, merged in combos:
+        errors.extend(tail_servo_errors(merged, label))
 
     for n in notes:
         print("note: " + n)

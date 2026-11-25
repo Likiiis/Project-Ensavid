@@ -94,13 +94,15 @@ SERVO3_FUNCTION,0
 SERVO4_FUNCTION,0
 SERVO5_FUNCTION,19
 SERVO6_FUNCTION,21
-# tail servo range (defaults, pinned so params push undoes params/bench/servo-full-range.param). The model and the
-# gains assume +-20 deg at the gimbal over 1100-1900 us: re-set these once the gimbal angle is measured.
-SERVO5_MIN,1100
-SERVO5_MAX,1900
+# tail gimbal servos, DIYmore DM 8120MG: 270 deg over 500-2500 us (7.4 us/deg), driving the gimbal directly.
+# MIN/MAX = TRIM -+149 us = +-20 deg, the range the gains were tuned with (sim/airframe.json). Hard limit +-25 deg
+# (+-185 us around TRIM) in the firmware (patch 0005); tools/check_params.py and ensavid refuse anything wider.
+# Move TRIM to where the surface stands straight and MIN/MAX with it.
+SERVO5_MIN,1351
+SERVO5_MAX,1649
 SERVO5_TRIM,1500
-SERVO6_MIN,1100
-SERVO6_MAX,1900
+SERVO6_MIN,1351
+SERVO6_MAX,1649
 SERVO6_TRIM,1500
 SERVO_BLH_MASK,3
 SERVO_BLH_OTYPE,5

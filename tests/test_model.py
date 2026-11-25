@@ -20,7 +20,7 @@ def trim(v=18.0):
     """Level flight from the aero report: (alpha rad, servo outputs holding it)."""
     from ensavid.sim import aero as A
     lf = A.level_flight(AF, v)
-    elev = 1500 + math.radians(lf["elevator_deg"]) / AF.tail["pitch_max_rad"] * 400
+    elev = 1500 + math.radians(lf["elevator_deg"]) * AF.tail["us_per_rad"]
     thr = 1100 + 800 * lf["throttle"]
     return math.radians(lf["alpha_deg"]), [int(thr)] * 2 + [0, 0, int(round(elev)), 1500] + [0] * 10
 
@@ -31,7 +31,7 @@ def airborne(v=18.0):
     ac = Aircraft(AF)
     ac.pos, ac.vel, ac.q = (0.0, 0.0, -100.0), (v, 0.0, 0.0), vec.q_from_euler(0.0, alpha, 0.0)
     ac.motor_cmd = [(pwm[0] - 1100) / 800.0] * 2
-    ac.elevator = (pwm[4] - 1500) / 400.0 * AF.tail["pitch_max_rad"]
+    ac.elevator = (pwm[4] - 1500) / AF.tail["us_per_rad"]
     ac.on_ground = False
     return ac, pwm
 

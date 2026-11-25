@@ -258,6 +258,9 @@
     "yaw_channel": 6,
     "pitch_max_rad": 0.35,
     "yaw_max_rad": 0.35,
+    "us_per_rad": 424.4,
+    "limit_rad": 0.4363,
+    "_servo_mapping": "270 deg servos over 500-2500 us driving the gimbal directly: 424.4 us/rad. SERVOn_MIN/MAX 1351/1649 give the +-20 deg (pitch_max_rad) the gains were tuned with; limit_rad is the hard +-25 deg (+-185 us) of firmware patch 0005",
     "servo_tau_s": 0.05,
     "_sign": "PWM above 1500 = nose up (pitch) / nose right (yaw), matching the ArduPilot SITL plane"
   },

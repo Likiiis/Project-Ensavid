@@ -8,7 +8,7 @@ import time
 from . import params as P
 
 ELEVATOR, RUDDER = 19, 21        # SERVOn_FUNCTION
-MIN_TRAVEL_US = 300              # full stick both ways moves a working output at least this much
+FULL_TRAVEL = 0.9                # full stick both ways covers at least this share of SERVOn_MIN..MAX
 BATTERY_MIN_MV = 6000            # the servo rail is fed from the battery (BEC), not from USB
 
 
@@ -16,18 +16,18 @@ def outputs(params, function):
     return [n for n in range(1, 17) if int(params.get("SERVO%d_FUNCTION" % n, 0)) == function]
 
 
-def verdict(name, out, seen):
-    """(ok, text) from the lowest and highest PWM seen on one output."""
+def verdict(name, out, seen, span):
+    """(ok, text) from the lowest and highest PWM seen on one output; span = SERVOn_MAX - SERVOn_MIN."""
     low, high = seen
     travel = high - low
-    if travel >= MIN_TRAVEL_US:
+    if travel >= FULL_TRAVEL * span:
         return True, "%s (M%d): %d..%d us, travel %d us: OK" % (name, out, low, high, travel)
     return False, ("%s (M%d): %d..%d us, travel only %d us: the stick did not reach this output (check RCMAP and "
                    "the stick, or the output is not in MANUAL)" % (name, out, low, high, travel))
 
 
 def run(v, seconds, say=print):
-    names = ["SERVO%d_FUNCTION" % n for n in range(1, 17)] + ["RCMAP_PITCH", "RCMAP_YAW"]
+    names = ["SERVO%d_%s" % (n, k) for n in range(1, 17) for k in ("FUNCTION", "MIN", "MAX")] + ["RCMAP_PITCH", "RCMAP_YAW"]
     params = {name: v.get_param(name) for name in names}
     pitch_ch, yaw_ch = int(params["RCMAP_PITCH"] or 2), int(params["RCMAP_YAW"] or 4)
     surfaces = [("elevator", out, pitch_ch) for out in outputs(params, ELEVATOR)] + \
@@ -69,7 +69,8 @@ def run(v, seconds, say=print):
             v.set_mode(previous)
     ok = True
     for name, out, _ in surfaces:
-        good, text = verdict(name, out, seen[out])
+        span = (params.get("SERVO%d_MAX" % out) or 1900) - (params.get("SERVO%d_MIN" % out) or 1100)
+        good, text = verdict(name, out, seen[out], span)
         ok = ok and good
         lines.append(text)
     lines.append("mode back to %s. Outputs moving but a servo still: servo power (battery, BEC on the servo rail), "

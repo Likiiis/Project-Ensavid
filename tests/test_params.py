@@ -73,3 +73,18 @@ def test_bench_layer_can_be_undone_by_a_plain_push():
     assert normal["GPS1_TYPE"] == 1 and normal["EK3_SRC1_YAW"] == 1 and bench["GPS1_TYPE"] == 0
     # and the bench directory is not picked up as a layer
     assert not any("bench" in p for p in P.LAYERS)
+
+
+def test_tail_servo_limit():
+    from ensavid.gcs import params as P
+    ok = {"SERVO5_FUNCTION": 19, "SERVO5_MIN": 1351, "SERVO5_MAX": 1649, "SERVO5_TRIM": 1500}
+    assert P.tail_servo_violations(ok) == []
+    assert P.tail_servo_violations(dict(ok, SERVO5_MAX=1700))                 # 200 us > 185
+    assert P.tail_servo_violations(dict(ok, SERVO5_TRIM=1830, SERVO5_MIN=1681, SERVO5_MAX=1979)) == []
+    assert P.tail_servo_violations(dict(ok, SERVO5_FUNCTION=73, SERVO5_MIN=1000, SERVO5_MAX=2000)) == []  # a motor
+
+
+def test_repo_files_keep_the_tail_limit():
+    from ensavid.gcs import params as P
+    for profile in P.PROFILES:
+        assert P.tail_servo_violations(P.expected(profile)) == []

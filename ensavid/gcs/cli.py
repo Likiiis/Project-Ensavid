@@ -11,6 +11,7 @@
     ensavid --link elrs goto -35.3600 149.1650 80
     ensavid --link usb motortest right 15        # bench, props off: one motor, checks the FC outputs
     ensavid --link usb servotest                 # bench: tail servos follow the sticks in MANUAL, live outputs
+    ensavid --link usb gnss                      # GPS/compass module detected? fix, satellites
     ensavid log 00000012.BIN                     # post-flight analysis, no connection needed
 
 Links: usb (/dev/ttyACM0), elrs (UDP 14550 from the Pocket backpack), sitl, sitl-elrs, or any
@@ -27,6 +28,7 @@ from pymavlink import mavutil
 from .. import ROOT
 from . import params as P
 from . import flightlog as FL
+from . import gnss as GN
 from . import groundtest as GT
 from . import mission as M
 from . import motortest as MT
@@ -253,6 +255,13 @@ def cmd_servotest(v, args):
     return 0 if ok else 1
 
 
+def cmd_gnss(v, args):
+    ok, lines = GN.run(v, args.time)
+    for line in lines:
+        print(line)
+    return 0 if ok else 1
+
+
 def cmd_log(args):
     data, params = FL.read(args.file)
     if not data:
@@ -339,6 +348,10 @@ def build_parser():
     so = sub.add_parser("servotest", help="tail servos follow the sticks in MANUAL, outputs shown live (disarmed)")
     so.add_argument("--time", type=float, default=20.0, help="seconds (default 20)")
     so.set_defaults(func=cmd_servotest)
+
+    gn = sub.add_parser("gnss", help="is the GPS/compass module detected, fix and satellites")
+    gn.add_argument("--time", type=float, default=10.0, help="seconds to watch (default 10)")
+    gn.set_defaults(func=cmd_gnss)
 
     lg = sub.add_parser("log", help="analyse a DataFlash log (.BIN from the SD card), no connection needed")
     lg.add_argument("file")

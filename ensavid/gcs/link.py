@@ -103,27 +103,36 @@ class Vehicle:
         return None if msg is None else msg.param_value
 
     def fetch_params(self, timeout=60.0):
-        """Download the full parameter list. Returns {name: value}."""
+        """Download the full parameter list. Returns {name: value}.
+
+        Complete only when every index 0..param_count-1 has arrived (names alone can fall short of the real list,
+        e.g. while the FC is still booting or the count changes after an enable parameter); missing indices are
+        asked for one by one."""
         self.mav.mav.param_request_list_send(self.mav.target_system, self.mav.target_component)
-        params, count, end = {}, None, time.time() + timeout
+        params, indices, count, end = {}, set(), None, time.time() + timeout
         last_rx = time.time()
         while time.time() < end:
             msg = self.mav.recv_match(type="PARAM_VALUE", blocking=True, timeout=0.5)
             if msg is None:
                 if count is not None and time.time() - last_rx > 2.0:
-                    self._request_missing(params, count)
+                    self._request_missing(indices, count)
                     last_rx = time.time()
                 continue
             last_rx = time.time()
-            params[msg.param_id] = msg.param_value
+            if count is not None and msg.param_count != count:
+                indices = set()                  # the list changed under us: count everything again
             count = msg.param_count
-            if len(params) >= count:
+            params[msg.param_id] = msg.param_value
+            if 0 <= msg.param_index < count:
+                indices.add(msg.param_index)
+            if len(indices) >= count:
                 return params
-        raise LinkError("parameter download incomplete: %d of %s" % (len(params), count))
+        raise LinkError("parameter download incomplete: %d of %s" % (len(indices), count))
 
-    def _request_missing(self, params, count):
-        # param_index is unknown for names we never got; ask for the whole list again, cheap on SITL/USB
-        self.mav.mav.param_request_list_send(self.mav.target_system, self.mav.target_component)
+    def _request_missing(self, indices, count):
+        missing = [i for i in range(count) if i not in indices]
+        for i in missing[:50]:
+            self.mav.mav.param_request_read_send(self.mav.target_system, self.mav.target_component, b"", i)
 
     def set_param(self, name, value, timeout=3.0):
         """Write one parameter and confirm the echo. Returns True when the vehicle reports the new value."""

@@ -12,6 +12,7 @@
     ensavid --link usb motortest right 15        # bench, props off: one motor, checks the FC outputs
     ensavid --link usb servotest                 # bench: tail servos follow the sticks in MANUAL, live outputs
     ensavid --link usb gnss                      # GPS/compass module detected? fix, satellites
+    ensavid --link usb orient                    # board orientation from two poses -> AHRS_ORIENTATION
     ensavid log 00000012.BIN                     # post-flight analysis, no connection needed
 
 Links: usb (/dev/ttyACM0), elrs (UDP 14550 from the Pocket backpack), sitl, sitl-elrs, or any
@@ -31,6 +32,7 @@ from . import flightlog as FL
 from . import gnss as GN
 from . import groundtest as GT
 from . import mission as M
+from . import orient as OR
 from . import motortest as MT
 from . import preflight as PF
 from . import servotest as ST
@@ -262,6 +264,13 @@ def cmd_gnss(v, args):
     return 0 if ok else 1
 
 
+def cmd_orient(v, args):
+    ok, lines = OR.run(v)
+    for line in lines:
+        print(line)
+    return 0 if ok else 1
+
+
 def cmd_log(args):
     data, params = FL.read(args.file)
     if not data:
@@ -352,6 +361,9 @@ def build_parser():
     gn = sub.add_parser("gnss", help="is the GPS/compass module detected, fix and satellites")
     gn.add_argument("--time", type=float, default=10.0, help="seconds to watch (default 10)")
     gn.set_defaults(func=cmd_gnss)
+
+    orn = sub.add_parser("orient", help="find AHRS_ORIENTATION: airframe level, then standing on its tail")
+    orn.set_defaults(func=cmd_orient)
 
     lg = sub.add_parser("log", help="analyse a DataFlash log (.BIN from the SD card), no connection needed")
     lg.add_argument("file")

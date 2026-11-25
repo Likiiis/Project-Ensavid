@@ -77,8 +77,8 @@ Kierunek obrotu zmienia się zamianą dowolnych dwóch faz albo bez lutowania: b
 
 | # | Od | Do | Uwagi |
 |---|---|---|---|
-| K1 | serwo JX #1 (z O5) | oś pitch ogona | ogranicz mechanicznie wychylenie, serwo ma 180° |
-| K2 | serwo JX #2 (z O6) | oś yaw ogona | j.w. |
+| K1 | serwo JX #1 (z O5) | oś pitch ogona | serwo 270°; zmierz kąt gimbala przy 1100 i 1900 µs (MANUAL, pełny drążek), cel ±20° (`SERVO5_MIN/MAX`) |
+| K2 | serwo JX #2 (z O6) | oś yaw ogona | j.w. (`SERVO6_MIN/MAX`) |
 
 ## 5. Piny wolne
 

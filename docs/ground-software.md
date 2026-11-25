@@ -98,7 +98,7 @@ czeka na Enter i mierzy reakcję FC. Pojedyncze kroki: `--only sticks,modes`.
 |---|---|---|
 | link | – | samolot rozbrojony, profil rozpoznany |
 | rc | – | co najmniej 6 kanałów RC |
-| sticks | drążek roll w prawo, pitch do siebie, gaz góra/dół | roll trafia na **CH4** (nie CH1), kierunki zgodne z tym, jak ArduPlane czyta kanał (`RCn_REVERSED`) |
+| sticks | drążek roll w prawo, pitch do siebie, gaz góra/dół | roll trafia na **CH4** (nie CH1), kierunki zgodne z tym, jak ArduPlane czyta kanał (`RCn_REVERSED`), drążki na środku czytają się jako `RCn_TRIM` (inaczej ogon stoi wychylony przy puszczonym drążku) |
 | modes | przełącznik trybów dół / środek / góra | MANUAL / FBWA / RTL zgodnie z `FLTMODEn` |
 | surfaces | w FBWA: drążki, potem samolot nosem w dół i lewym skrzydłem w dół | serwa ogona reagują; **AHRS widzi przechylenie we właściwą stronę** (orientacja płytki); FBWA kontruje pochylenie nosa tym samym kierunkiem serwa co drążek. O fizycznym kierunku ogona decyduje pilot (pytanie tak/nie) |
 | arm | przełącznik uzbrajania góra / dół (po potwierdzeniu zdjęcia śmigieł) | uzbraja i rozbraja; przy odmowie pokazuje komunikaty `PreArm` |

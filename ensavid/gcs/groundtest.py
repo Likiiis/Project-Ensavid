@@ -24,6 +24,7 @@ PASS, FAIL, SKIP = "PASS", "FAIL", "SKIP"
 STICK_US = 250        # a stick counts as moved beyond this many microseconds from centre
 SERVO_US = 40         # a servo / throttle output counts as moved beyond this
 SETTLE_S = 1.5
+TRIM_US = 40          # a centred stick may read this far from RCn_TRIM
 
 
 class ConsoleUI:
@@ -122,6 +123,13 @@ def step_sticks(c):
     c.do("centre", "centre the sticks, throttle DOWN, arm switch DOWN, mode switch LOW")
     base = {ch: c.rc(ch) for ch in range(1, 9)}
     problems = []
+    # a centred stick must read as the channel trim, else the surface sits deflected with the stick centred
+    # (e.g. RC2_TRIM left at the stick minimum by a radio calibration that took CH2 for the throttle)
+    for name, ch in (("roll", c.roll_ch), ("pitch", c.pitch_ch), ("yaw", c.yaw_ch)):
+        trim = c.p.get("RC%d_TRIM" % ch)
+        if trim is not None and base[ch] is not None and abs(base[ch] - trim) > TRIM_US:
+            problems.append("%s stick centred reads %d us on CH%d but RC%d_TRIM is %d: params set RC%d_TRIM %d"
+                            % (name, base[ch], ch, ch, trim, ch, base[ch]))
     for key, text, ch, other in (("roll_right", "hold the ROLL stick fully RIGHT", c.roll_ch, 1 if c.roll_ch != 1 else None),
                                  ("pitch_back", "hold the PITCH stick fully BACK (pulled)", c.pitch_ch, None)):
         c.do(key, text)

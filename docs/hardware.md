@@ -8,7 +8,7 @@
 | RadioMaster RP1 V2 ELRS 2.4 GHz | odbiornik ELRS (CRSF albo MAVLink) | TX odbiornika → R1, RX odbiornika → T1 (`SERIAL1`), 5 V i GND |
 | 2× Skystars Jupiter 35A | regulatory | sygnał → wyjście 1 (lewy) i 2 (prawy), zasilanie z padów ESC na FC |
 | 2× A2212 1400KV | silniki (do wymiany) | po jednym na stronę, ciągnące: wały i ciąg skierowane do przodu. **Za słabe do pionowego startu**: ok. 0,7 kgf na 3S ze śmigłem 8", czyli ciąg do ciężaru ok. 1,0. Wymaganie dla nowych w sekcji niżej |
-| 2× JX PDI-6221MG, wersja 270° | serwa ogona | wyjście 5 (oś pitch) i 6 (oś yaw). Przy domyślnym zakresie wyjścia 1100–1900 µs serwo obraca się o część swoich 270°; liczy się kąt na gimbalu: model i wzmocnienia zakładają ±20° przy 1100/1900 µs |
+| 2× DIYmore DM 8120MG (20 kg, 270°, cyfrowe; ze zdjęcia na stole, wcześniej w dokumentacji JX PDI-6221MG) | serwa ogona | wyjście 5 (oś pitch) i 6 (oś yaw). Przy domyślnym zakresie wyjścia 1100–1900 µs serwo obraca się o część swoich 270°; liczy się kąt na gimbalu: model i wzmocnienia zakładają ±20° przy 1100/1900 µs |
 
 ## Wymaganie dla silników (tailsitter: pionowy start i lądowanie na ogonie)
 
@@ -92,7 +92,7 @@ kierunkach), żeby momenty reakcyjne się znosiły; szczegóły w `docs/wiring.m
   go jawnie na 31,7 (skala czujnika wg Matek, to samo co `HAL_BATT_CURR_SCALE` w hwdef 4.7.1), więc po wgraniu baseline
   wartość jest właściwa. Mimo to skalibruj go pomiarem pod obciążeniem (`docs/bring-up.md` sekcja 3), bo od niego zależy
   failsafe baterii z kompensacją spadku napięcia.
-- Serwa JX PDI-6221MG: producent nie podaje prądu blokady. Sklep podaje ok. 0,75 A pod obciążeniem przy 4,8 V
+- Serwa (dane z czasu, gdy w projekcie były JX PDI-6221MG; DM 8120MG sprawdź w karcie producenta): producent nie podaje prądu blokady. Sklep podaje ok. 0,75 A pod obciążeniem przy 4,8 V
   i 0,95 A przy 6 V; serwa 20 kg tej klasy przy blokadzie biorą zwykle 2–3 A. Dwa zablokowane naraz mogą więc zbliżyć się
   do 5 A ciągłych BEC `Vx`. Zmierz: zasilacz laboratoryjny 5 V, serwo zablokowane na krótko o ogranicznik. Unikaj
   ciągłego dociskania ogona do mechanicznego ogranicznika (ustaw `SERVO5/6_MIN/MAX` tak, żeby serwo nie pracowało na oporze).

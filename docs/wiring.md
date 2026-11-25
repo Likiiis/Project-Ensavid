@@ -16,7 +16,7 @@ Oznaczenia padów FC: `VBAT`, `GND`, `5V`, `Vx` (BEC serw), `DA1/CL1`, `DA2/CL2`
 | Z3 | FC pad zasilania ESC nr 1 (**+**/**−**) | ESC #1 (silnik lewy) | cały prąd silników płynie przez czujnik płytki: patrz sekcja 8 | Matek, decyzja |
 | Z4 | FC pad zasilania ESC nr 2 (**+**/**−**) | ESC #2 (silnik prawy) | j.w. | Matek, decyzja |
 | Z5 | FC `5V` (BEC 5 V, 2 A ciągłe) | GPS M10Q-5883 `5V`, pitot ASPD-4525 `5V`, odbiornik RP1 V2 `5V` | pady `5V` dostają zasilanie tylko z akumulatora, nie z USB | ArduPilot, Matek |
-| Z6 | FC `Vx` (BEC serw, 5 A ciągłe) | zasilanie obu serw JX PDI-6221MG (przewód czerwony) | serwa na **5 V**, czyli domyślne ustawienie `Vx`: zworek 6 V / 7,2 V nie ruszać | Matek, decyzja |
+| Z6 | FC `Vx` (BEC serw, 5 A ciągłe) | zasilanie obu serw DM 8120MG (przewód czerwony) | serwa na **5 V**, czyli domyślne ustawienie `Vx`: zworek 6 V / 7,2 V nie ruszać | Matek, decyzja |
 | Z7 | ESC #1 i #2, kabel sygnałowy | tylko sygnał + masa do FC | Jupiter 35A nie ma BEC (wg sklepu), więc nie ma czerwonego przewodu 5 V do odłączania; jeśli jest, nie podłączaj go | sklep, dobra praktyka |
 
 ## 2. Sygnały
@@ -50,8 +50,8 @@ Numer magistrali w ArduPilocie wynika z `I2C_ORDER I2C1 I2C2` w hwdef: bus 0 = I
 | O1 | `M1` (wyjście 1) + `GND` | ESC #1 (silnik lewy), kabel sygnałowy | DShot300 | `SERVO1_FUNCTION=73` (ThrottleLeft) | założenie |
 | O2 | `M2` (wyjście 2) + `GND` | ESC #2 (silnik prawy) | DShot300 | `SERVO2_FUNCTION=74` (ThrottleRight) | założenie |
 | – | `S3`, `S4` (wyjścia 3, 4) | nic | – | `SERVO3_FUNCTION=0`, `SERVO4_FUNCTION=0` (domyślnie wyjście 3 byłoby gazem) | decyzja |
-| O5 | `S5` (wyjście 5) | serwo JX #1, przewód sygnałowy (żółty/biały) | PWM, oś pitch | `SERVO5_FUNCTION=19` (Elevator) | założenie |
-| O6 | `S6` (wyjście 6) | serwo JX #2, przewód sygnałowy | PWM, oś yaw | `SERVO6_FUNCTION=21` (Rudder) | założenie |
+| O5 | `S5` (wyjście 5) | serwo DM #1, przewód sygnałowy (żółty/biały) | PWM, oś pitch | `SERVO5_FUNCTION=19` (Elevator) | założenie |
+| O6 | `S6` (wyjście 6) | serwo DM #2, przewód sygnałowy | PWM, oś yaw | `SERVO6_FUNCTION=21` (Rudder) | założenie |
 
 Dla silników: `SERVO_BLH_MASK=3` (wyjścia 1–2) i `SERVO_BLH_OTYPE=5` (DShot300). Wyjścia 1–2, 3–4 i 5–6 to osobne grupy timerów:
 silniki (DShot) i serwa (PWM) się nie wykluczają. Masa serw: z szyny serw, wspólna z `GND` FC.
@@ -77,8 +77,8 @@ Kierunek obrotu zmienia się zamianą dowolnych dwóch faz albo bez lutowania: b
 
 | # | Od | Do | Uwagi |
 |---|---|---|---|
-| K1 | serwo JX #1 (z O5) | oś pitch ogona | serwo 270°; zmierz kąt gimbala przy 1100 i 1900 µs (MANUAL, pełny drążek), cel ±20° (`SERVO5_MIN/MAX`) |
-| K2 | serwo JX #2 (z O6) | oś yaw ogona | j.w. (`SERVO6_MIN/MAX`) |
+| K1 | serwo DM #1 (z O5) | oś pitch ogona | serwo 270°; zmierz kąt gimbala przy 1100 i 1900 µs (MANUAL, pełny drążek), cel ±20° (`SERVO5_MIN/MAX`) |
+| K2 | serwo DM #2 (z O6) | oś yaw ogona | j.w. (`SERVO6_MIN/MAX`) |
 
 ## 5. Piny wolne
 
@@ -121,7 +121,7 @@ Ustawia się to w AM32 albo bitami `SERVO_BLH_RVMASK` (1 = wyjście 1, 2 = wyjś
   wyraźnie poniżej 60 A. Zmierz pobór wattomierzem przy pełnym gazie obu silników i nie przekraczaj 35 A na regulator.
   Plus: odczyt prądu i mAh z FC obejmuje cały napęd.
 - **Kompas blisko mocy.** Producent zaleca ≥10 cm od przewodów zasilających, ESC, silników i żelaza. Przy silnikach na skrzydłach i przewodach mocy w kadłubie montuj moduł GPS daleko od okablowania mocy.
-- **BEC serw.** `Vx` daje do 5 A ciągłych przy 5 V. Prąd chwilowy dwóch JX-ów 20 kg pod obciążeniem sprawdź w karcie producenta.
+- **BEC serw.** `Vx` daje do 5 A ciągłych przy 5 V. Prąd chwilowy dwóch serw 20 kg (DM 8120MG) pod obciążeniem sprawdź w karcie producenta.
 - **I²C.** Pitot jest na tej samej magistrali co barometr płytki: zwarcie albo silne zakłócenia na przewodzie pitota mogą wyłączyć
   też barometr (wysokość). Przewód pitota prowadź krótko i z dala od przewodów mocy. Jeśli pitot się nie wykrywa
   (PreArm o airspeed), sprawdź lutowanie `DA1/CL1`, potem spróbuj `ARSPD_BUS=1` i restart: ArduPilot ostrzega, że numer

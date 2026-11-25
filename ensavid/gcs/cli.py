@@ -11,6 +11,7 @@
     ensavid --link elrs goto -35.3600 149.1650 80
     ensavid --link usb motortest right 15        # bench, props off: one motor, checks the FC outputs
     ensavid --link usb servotest                 # bench: tail servos follow the sticks in MANUAL, live outputs
+    ensavid --link usb servotrim 5 1650          # tail servo neutral: TRIM and MIN/MAX together
     ensavid --link usb gnss                      # GPS/compass module detected? fix, satellites
     ensavid --link usb orient                    # board orientation from two poses -> AHRS_ORIENTATION
     ensavid log 00000012.BIN                     # post-flight analysis, no connection needed
@@ -141,6 +142,34 @@ def cmd_params_set(v, args):
     if ok and not re.match(r"(RC\d+_|SERVO\d+_(MIN|MAX|TRIM|REVERSED)$)", name):   # these apply at once
         print("some parameters need a reboot of the flight controller to take effect")
     return 0 if ok else 1
+
+
+TAIL_HALF_RANGE_US = 149     # +-20 deg working range of the tail servos around SERVOn_TRIM (baseline.param)
+
+
+def cmd_servotrim(v, args):
+    """Move one tail servo's neutral: SERVOn_TRIM and MIN/MAX = TRIM -+149 us together, within the 25 deg limit."""
+    n, trim = args.output, args.pwm
+    v.pump(1.0)
+    if v.armed:
+        print("refusing to write parameters while armed")
+        return 2
+    function = v.get_param("SERVO%d_FUNCTION" % n)
+    if function is None or int(function) not in P.TAIL_SERVO_FUNCTIONS:
+        print("output %d is not a tail servo (SERVO%d_FUNCTION %s, expected 19 or 21)" % (n, n, function))
+        return 2
+    if not 500 + TAIL_HALF_RANGE_US <= trim <= 2500 - TAIL_HALF_RANGE_US:
+        print("trim %d leaves no +-%d us inside 500..2500" % (trim, TAIL_HALF_RANGE_US))
+        return 2
+    values = [("SERVO%d_TRIM" % n, trim), ("SERVO%d_MIN" % n, trim - TAIL_HALF_RANGE_US),
+              ("SERVO%d_MAX" % n, trim + TAIL_HALF_RANGE_US)]
+    failed = [name for name, value in values if not v.set_param(name, value)]
+    if failed:
+        print("FAILED to write: %s" % ", ".join(failed))
+        return 1
+    print("output %d: trim %d, range %d..%d us (+-20 deg). Put these into params/baseline.param, or params push "
+          "sets them back" % (n, trim, trim - TAIL_HALF_RANGE_US, trim + TAIL_HALF_RANGE_US))
+    return 0
 
 
 def collect_snapshot(v, seconds=5.0):
@@ -366,6 +395,11 @@ def build_parser():
     mt.add_argument("--time", type=float, default=3.0, help="seconds (default 3)")
     mt.add_argument("--yes", action="store_true", help="do not ask for confirmation")
     mt.set_defaults(func=cmd_motortest)
+
+    st = sub.add_parser("servotrim", help="move a tail servo's neutral: TRIM and MIN/MAX (+-20 deg) together")
+    st.add_argument("output", type=int, help="5 (pitch) or 6 (yaw)")
+    st.add_argument("pwm", type=int, help="new SERVOn_TRIM, where the surface stands straight")
+    st.set_defaults(func=cmd_servotrim)
 
     so = sub.add_parser("servotest", help="tail servos follow the sticks in MANUAL, outputs shown live (disarmed)")
     so.add_argument("--time", type=float, default=20.0, help="seconds (default 20)")

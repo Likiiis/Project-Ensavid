@@ -134,7 +134,8 @@ EK3_SRC1_POSXY,3
 EK3_SRC1_VELXY,3
 EK3_SRC1_VELZ,3
 EK3_SRC1_YAW,1
-AHRS_ORIENTATION,0
+# measured with `ensavid orient` on this airframe: the FC arrow points to the tail (level and standing poses square)
+AHRS_ORIENTATION,4
 
 # --- Conservative first-flight limits
 ROLL_LIMIT_DEG,30

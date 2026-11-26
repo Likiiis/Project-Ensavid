@@ -18,3 +18,5 @@ SERVO6_MAX,1649
 SERVO6_TRIM,1500
 # SITL keeps writing DataFlash logs (baseline.param switches logging off: no SD card on the aircraft)
 LOG_BACKEND_TYPE,1
+# the simulated board sits square to the model (baseline.param has the real FC mounting)
+AHRS_ORIENTATION,0

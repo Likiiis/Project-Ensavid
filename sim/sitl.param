@@ -8,3 +8,11 @@ BATT_VOLT_MULT,10.1
 BATT_AMP_PERVLT,17
 # SITL airspeed driver (fed by the "airspeed" field of the physics backend) instead of the I2C MS4525.
 ARSPD_TYPE,100
+# The model's tail stands straight at 1500 us; the real airframe's servo trims (baseline.param) come from how the horns
+# sit on the servos, so the simulation centres them again.
+SERVO5_MIN,1351
+SERVO5_MAX,1649
+SERVO5_TRIM,1500
+SERVO6_MIN,1351
+SERVO6_MAX,1649
+SERVO6_TRIM,1500

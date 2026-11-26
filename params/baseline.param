@@ -97,13 +97,14 @@ SERVO6_FUNCTION,21
 # tail gimbal servos, DIYmore DM 8120MG: 270 deg over 500-2500 us (7.4 us/deg), driving the gimbal directly.
 # MIN/MAX = TRIM -+149 us = +-20 deg, the range the gains were tuned with (sim/airframe.json). Hard limit +-25 deg
 # (+-185 us around TRIM) in the firmware (patch 0005); tools/check_params.py and ensavid refuse anything wider.
-# Move TRIM to where the surface stands straight and MIN/MAX with it.
-SERVO5_MIN,1351
-SERVO5_MAX,1649
-SERVO5_TRIM,1500
-SERVO6_MIN,1351
-SERVO6_MAX,1649
-SERVO6_TRIM,1500
+# TRIM = where the surface stands straight on this airframe (set on the bench with ensavid servotrim), MIN/MAX
+# move with it (ensavid servotrim does all three).
+SERVO5_MIN,1426
+SERVO5_MAX,1724
+SERVO5_TRIM,1575
+SERVO6_MIN,1501
+SERVO6_MAX,1799
+SERVO6_TRIM,1650
 SERVO_BLH_MASK,3
 SERVO_BLH_OTYPE,5
 # AM32 ESCs (Skystars Jupiter 35A). No bidirectional DShot on this hwdef, so no EDT/RPM telemetry.

@@ -88,6 +88,28 @@ Normalny zakres w `baseline.param` to `SERVOn_TRIM` ±149 µs (±20°), na nim s
 `tools/check_params.py` odrzuca pliki z szerszym zakresem niż ±185 µs, a `ensavid params set/push` odmawia zapisu.
 W SITL z wymuszonym `SERVO5/6_MIN/MAX` = 500/2500 wyjścia zatrzymują się na 1315–1685 µs.
 
+### Limit prędkości serw ogona (`0006`)
+
+`SERVO_TAIL_SLEW` (°/s serwa 270°, 0 = wyłączony) ogranicza, jak szybko wyjścia steru wysokości i kierunku dochodzą
+do celu. Działa po limicie ±25° z `0005`. Ograniczana jest tylko wartość wysyłana do serwa, cel regulatora zostaje.
+Na stole w SITL (MANUAL, skok drążka): 400°/s daje zmierzone 405°/s, 100°/s daje 81°/s (przy niskich wartościach
+serwo jest trochę wolniejsze od zadanego).
+
+**Zostaje wyłączony (0).** Wyniki w SITL: start z ogona, zawis w turbulencji 1 m/s i wietrze 3 m/s, skoki drążkami,
+przejście do FBWA i powrót do zawisu, kilka ziarenek turbulencji:
+
+| `SERVO_TAIL_SLEW` | loty | upadki |
+|---|---|---|
+| 0 | 4 | 0 |
+| 400 | 4 | 2 (przy powrocie do zawisu / zaraz po nim) |
+| 300 | 1 | 1 (przy powrocie do zawisu) |
+| 200 | 4 | 0 |
+| 150, 100 | po 1 | 0 (100: wyraźnie większe wychylenia przy starcie i skokach drążkami) |
+
+Wyniki nie układają się monotonicznie (400 gorzej niż 200), a jedno ziarno turbulencji przewraca model prawie także bez
+limitu. Próba jest za mała, żeby wskazać bezpieczną wartość, a każda niezerowa dokłada ryzyko w najtrudniejszym
+manewrze (powrót do zawisu potrzebuje pełnego, szybkiego wychylenia ogona). Serwa same robią ok. 400–500°/s.
+
 ## Zasady dodawania łatek
 
 - Jedna zmiana = jeden plik `NNNN-opis.patch` z opisem w nagłówku (`git apply` ignoruje tekst przed `diff --git`).

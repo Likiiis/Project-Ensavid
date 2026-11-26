@@ -71,8 +71,9 @@ ARMING_SKIPCHK,0
 BATT_MONITOR,4
 BATT_VOLT_PIN,10
 BATT_CURR_PIN,11
-# measured on this board: multimeter 12.5 V, FC 11.4 V with the hwdef default 11 -> 11 * 12.5 / 11.4
-BATT_VOLT_MULT,12.06
+# hwdef default, checked on this board: 12.5 V on a multimeter reads 12.5 V (13.7 V with 12.06, an earlier
+# FC reading of 11.4 V was from a discharged pack)
+BATT_VOLT_MULT,11
 BATT_AMP_PERVLT,31.7
 BATT_LOW_TIMER,10
 # 3S LiPo: low 3.5 V/cell, critical 3.3 V/cell, arm >= 3.8 V/cell

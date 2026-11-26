@@ -13,6 +13,23 @@ OK, WARN, FAIL = "OK", "WARN", "FAIL"
 EKF_REQUIRED = (mavutil.mavlink.EKF_ATTITUDE | mavutil.mavlink.EKF_VELOCITY_HORIZ |
                 mavutil.mavlink.EKF_POS_HORIZ_ABS | mavutil.mavlink.EKF_POS_VERT_ABS)
 EKF_BAD = mavutil.mavlink.EKF_CONST_POS_MODE | mavutil.mavlink.EKF_UNINITIALIZED
+EKF_NAMES = ((mavutil.mavlink.EKF_ATTITUDE, "attitude"), (mavutil.mavlink.EKF_VELOCITY_HORIZ, "horizontal velocity"),
+             (mavutil.mavlink.EKF_VELOCITY_VERT, "vertical velocity"), (mavutil.mavlink.EKF_POS_HORIZ_ABS, "position"),
+             (mavutil.mavlink.EKF_POS_VERT_ABS, "height"))
+
+
+def ekf_text(flags):
+    """What the EKF has and lacks, with the usual reason when it has no position."""
+    missing = [name for bit, name in EKF_NAMES if not flags & bit]
+    text = "flags 0x%x" % flags
+    if missing:
+        text += ", no " + ", no ".join(missing)
+    if flags & mavutil.mavlink.EKF_UNINITIALIZED:
+        text += "; not initialised yet"
+    elif flags & mavutil.mavlink.EKF_CONST_POS_MODE:
+        text += ("; constant position mode: the EKF does not use the GPS yet (heading not aligned: calibrate the "
+                 "compass, check AHRS_ORIENTATION, wait for a good GPS fix outdoors)")
+    return text
 PREARM_BIT = mavutil.mavlink.MAV_SYS_STATUS_PREARM_CHECK
 ELRS_LINKS = ("elrs", "sitl-elrs")
 
@@ -92,7 +109,7 @@ def run_checks(msgs, statustext, actual_params, link_name, sim=False):
         out.append(Check(FAIL, "ekf", "no EKF_STATUS_REPORT"))
     else:
         good = (ekf.flags & EKF_REQUIRED) == EKF_REQUIRED and not ekf.flags & EKF_BAD
-        out.append(Check(OK if good else FAIL, "ekf", "flags 0x%x" % ekf.flags))
+        out.append(Check(OK if good else FAIL, "ekf", ekf_text(ekf.flags)))
 
     sys_status = msgs.get("SYS_STATUS")
     arm_volt = actual_params.get("BATT_ARM_VOLT", 0.0)

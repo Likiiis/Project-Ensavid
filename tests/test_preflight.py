@@ -67,3 +67,9 @@ def test_missing_parameter_fails_on_board_but_warns_in_sim(monkeypatch):
     checks = PF.run_checks(snapshot(), [], sim_actual, "sitl", sim=True)
     assert by_name(checks)["firmware features"].status == PF.WARN
     assert PF.worst(checks) == PF.WARN
+
+
+def test_ekf_text_explains_constant_position_mode():
+    from ensavid.gcs import preflight as PF
+    text = PF.ekf_text(0xa7)          # seen on the bench: attitude, velocities, height, constant position mode
+    assert "no position" in text and "compass" in text

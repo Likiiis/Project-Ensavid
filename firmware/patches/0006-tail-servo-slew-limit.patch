@@ -1,0 +1,114 @@
+SRV_Channel: SERVO_TAIL_SLEW, speed limit for the tail gimbal servos
+
+The tail sits on a 2-axis gimbal driven directly by two 270 deg servos.
+The digital servos move at about 400-500 deg/s, and a step from the
+controller or a stick jerks the gimbal at full servo speed.
+
+Add SERVO_TAIL_SLEW (deg/s of a 270 deg servo over 500-2500 us, 7.4 us
+per deg, 0 = off, the default). In SRV_Channel::output_ch(), after the
++-25 deg limit of the previous patch, the Elevator and Rudder outputs move
+towards their target at most this fast. output_pwm keeps the target; only
+the value written to the servo is limited, so set_output_pwm() targets are
+not lost. Several calls within one loop that each allow less than 1 us
+keep the old timestamp, so the time adds up and the rate stays right.
+A first call or a gap over 0.1 s starts from the target.
+
+Parameter index 45 in the SRV_Channels group is free in Plane-4.7.1.
+
+diff --git a/libraries/SRV_Channel/SRV_Channel.h b/libraries/SRV_Channel/SRV_Channel.h
+--- a/libraries/SRV_Channel/SRV_Channel.h
++++ b/libraries/SRV_Channel/SRV_Channel.h
+@@ -371,6 +371,10 @@
+     // used by DO_SET_SERVO commands
+     bool ign_small_rcin_changes;
+ 
++    // Project Ensavid: tail servo slew limit state (SERVO_TAIL_SLEW)
++    uint16_t slew_last_pwm;
++    uint32_t slew_last_us;
++
+     // if true we should ignore all imputs on this channel
+     bool override_active;
+ 
+@@ -696,10 +700,16 @@
+     AP_Int8 dshot_esc_type;
+     AP_Int32 gpio_mask;
+     AP_Int32 rc_fs_mask;
++    AP_Int16 tail_slew;
+ #if NUM_SERVO_CHANNELS >= 17
+     AP_Int8 enable_32_channels;
+ #endif
+ 
++    // Project Ensavid: tail servo slew limit in deg/s, 0 = off (SERVO_TAIL_SLEW)
++    static int16_t tail_slew_dps(void) {
++        return _singleton != nullptr ? _singleton->tail_slew.get() : 0;
++    }
++
+     // return true if passthrough is disabled
+     static bool passthrough_disabled(void) {
+         return disabled_passthrough;
+diff --git a/libraries/SRV_Channel/SRV_Channels.cpp b/libraries/SRV_Channel/SRV_Channels.cpp
+--- a/libraries/SRV_Channel/SRV_Channels.cpp
++++ b/libraries/SRV_Channel/SRV_Channels.cpp
+@@ -229,6 +229,14 @@
+     // @Bitmask: 0:RCIN1Scaled, 1:RCIN2Scaled, 2:RCIN3Scaled, 3:RCIN4Scaled, 4:RCIN5Scaled, 5:RCIN6Scaled, 6:RCIN7Scaled, 7:RCIN8Scaled, 8:RCIN9Scaled, 9:RCIN10Scaled, 10:RCIN11Scaled, 11:SRCIN12Scaled, 12:RCIN13Scaled, 13:RCIN14Scaled, 14:RCIN15Scaled, 15:RCIN16Scaled
+     // @User: Advanced
+     AP_GROUPINFO("_RC_FS_MSK", 44, SRV_Channels, rc_fs_mask, 0),
++
++    // @Param: _TAIL_SLEW
++    // @DisplayName: Tail servo slew limit
++    // @Description: Project Ensavid: maximum speed of the Elevator and Rudder outputs (the tail gimbal servos) in degrees per second of a 270 degree servo over 500-2500 us (7.4 us per degree). Protects the gimbal from jerks. Too low a value delays the tail and destabilises the hover. 0 disables the limit.
++    // @Units: deg/s
++    // @Range: 0 2000
++    // @User: Advanced
++    AP_GROUPINFO("_TAIL_SLEW", 45, SRV_Channels, tail_slew, 0),
+  
+ #if (NUM_SERVO_CHANNELS >= 17)
+     // @Param: _32_ENABLE
+diff --git a/libraries/SRV_Channel/SRV_Channel_aux.cpp b/libraries/SRV_Channel/SRV_Channel_aux.cpp
+--- a/libraries/SRV_Channel/SRV_Channel_aux.cpp
++++ b/libraries/SRV_Channel/SRV_Channel_aux.cpp
+@@ -96,6 +96,7 @@
+     }
+ #endif // HAL_BUILD_AP_PERIPH
+ 
++    uint16_t out = output_pwm;      // what goes to the servo; output_pwm stays the target
+ #ifndef HAL_BUILD_AP_PERIPH
+     // Project Ensavid: hard limit on the tail gimbal servos, whatever SERVOn_MIN/MAX, the flight mode, a motor or
+     // servo test, RC passthrough or a script asks for. 270 deg over 500-2500 us (7.4 us/deg): 185 us = 25 deg
+@@ -103,12 +104,34 @@
+     static const uint16_t TAIL_SERVO_LIMIT_US = 185;
+     if ((function.get() == k_elevator || function.get() == k_rudder) && output_pwm != 0) {
+         const int32_t trim = servo_trim.get();
+-        output_pwm = (uint16_t)constrain_int32(output_pwm, trim - TAIL_SERVO_LIMIT_US, trim + TAIL_SERVO_LIMIT_US);
++        out = (uint16_t)constrain_int32(output_pwm, trim - TAIL_SERVO_LIMIT_US, trim + TAIL_SERVO_LIMIT_US);
++
++        // slew limit (SERVO_TAIL_SLEW deg/s): the output follows its target at most this fast. A first call or
++        // a gap of more than 0.1 s starts from the target, so an output switched back on does not crawl
++        const int16_t slew_dps = SRV_Channels::tail_slew_dps();
++        const uint32_t now_us = AP_HAL::micros();
++        const uint32_t dt_us = now_us - slew_last_us;
++        bool advance = true;
++        if (slew_dps > 0 && slew_last_pwm != 0 && dt_us < 100000U) {
++            // 2000 us / 270 deg = 7.407 us per deg
++            const float max_step = slew_dps * (2000.0f / 270.0f) * dt_us * 1.0e-6f;
++            const float wanted = float(out) - float(slew_last_pwm);
++            const int32_t step = lrintf(constrain_float(wanted, -max_step, max_step));
++            // several calls in one loop can each allow less than 1 us: keep the old time so it adds up
++            advance = step != 0 || is_zero(wanted);
++            out = uint16_t(int32_t(slew_last_pwm) + step);
++        }
++        if (advance) {
++            slew_last_pwm = out;
++            slew_last_us = now_us;
++        }
++    } else {
++        slew_last_pwm = 0;
+     }
+ #endif
+ 
+     if (!(SRV_Channels::disabled_mask & (1U<<ch_num))) {
+-        hal.rcout->write(ch_num, output_pwm);
++        hal.rcout->write(ch_num, out);
+     }
+ }
+ 

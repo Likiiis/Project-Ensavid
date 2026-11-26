@@ -83,6 +83,7 @@ def load_metadata(path, pin):
 PATCH_GROUPS = {
     "ArduPlane/Parameters.cpp": "",
     "ArduPlane/tailsitter.cpp": "Q_TAILSIT_",
+    "libraries/SRV_Channel/SRV_Channels.cpp": "SERVO",
 }
 
 

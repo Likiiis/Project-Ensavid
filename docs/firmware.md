@@ -33,6 +33,7 @@ Wynik: `.cache/firmware-out/`
 | `0003-tailsitter-yaw-diff-thrust.patch` | tailsitter: `Q_TAILSIT_DTYAW` (−1…1) kieruje wyjście kursu VTOL na różnicę ciągu silników, `Q_TAILSIT_DTYRUD` (0…2) dokłada ster, który znosi uboczny przechył tej różnicy | 0, czyli bez zmiany zachowania |
 | `0004-tailsitter-motor-test.patch` | poprawka błędu: test silników z QGC/Mission Planner (*Motors*) działa na tailsitterze | dotyczy tylko trwającego testu silników |
 | `0005-tail-servo-hard-limit.patch` | twardy limit serw ogona: wyjścia ster wysokości (19) i kierunku (21) nigdy dalej niż ±185 µs (±25° przy serwie 270°) od `SERVOn_TRIM` | zawsze włączone, bez parametru |
+| `0006-tail-servo-slew-limit.patch` | nowy parametr `SERVO_TAIL_SLEW` (°/s): maksymalna prędkość serw ogona, ochrona gimbala przed szarpnięciami | 0, czyli bez zmiany zachowania |
 
 `ROLL_DT_GAIN` pozwala stroić udział silników w skręcie osobno od ogona. Różnica ciągu daje moment yaw, a na tym płatowcu
 (skrzydło bez wzniosu, silniki tuż przed skrzydłem) także przechył: przez strumień śmigła na skrzydle i moment reakcyjny śmigieł.

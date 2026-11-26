@@ -160,5 +160,7 @@ RLL_RATE_I,0.6
 RLL_RATE_D,0.03
 RLL2SRV_RMAX,75
 
-# --- Logging (SD card)
-LOG_BACKEND_TYPE,1
+# --- Logging: off. There is no SD card in this aircraft, and with the file backend on and no card ArduPilot refuses to
+# arm ("PreArm: Logging failed"). No backend means no logging check. The price: no DataFlash log, so no
+# `ensavid log` after a flight. With a FAT32 microSD in the FC slot set this back to 1 (file).
+LOG_BACKEND_TYPE,0

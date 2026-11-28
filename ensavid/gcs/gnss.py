@@ -55,6 +55,10 @@ def run(v, seconds, say=print):
     status = v.latest.get("SYS_STATUS")
     if not p["COMPASS_ENABLE"]:
         lines.append("compass switched off (COMPASS_ENABLE 0)")
+    elif not p["COMPASS_DEV_ID"]:
+        lines.append("compass NOT detected (COMPASS_DEV_ID 0): no compass answered on I2C at boot. Check the module's "
+                     "CL/DA wires to CL2/DA2 (not swapped), its 5V/G, then reboot with the battery connected")
+        ok = False
     elif status is not None and status.onboard_control_sensors_present & MAG:
         healthy = bool(status.onboard_control_sensors_health & MAG)
         lines.append("compass found (COMPASS_DEV_ID %g), %s" % (p["COMPASS_DEV_ID"] or 0, "healthy" if healthy else

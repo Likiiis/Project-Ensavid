@@ -6,14 +6,14 @@
 # FC mounting: TO MEASURE with `ensavid orient` once the FC sits in this airframe (0 = arrow to the nose, labels up)
 AHRS_ORIENTATION,0
 
-# Tail servos: TO MEASURE with `ensavid servotrim 5 ...` / `servotrim 6 ...` (TRIM where the surface stands straight,
-# MIN/MAX = TRIM -+149 us = +-20 deg)
-SERVO5_TRIM,1500
-SERVO5_MIN,1351
-SERVO5_MAX,1649
-SERVO6_TRIM,1500
-SERVO6_MIN,1351
-SERVO6_MAX,1649
+# Tail servos (DM 8120MG, 270 deg): TRIM where the surface stands straight, found on the bench with
+# `ensavid servotrim`; MIN/MAX = TRIM -+149 us (+-20 deg). Pitch on output 5, yaw on output 6.
+SERVO5_TRIM,1550
+SERVO5_MIN,1401
+SERVO5_MAX,1699
+SERVO6_TRIM,1600
+SERVO6_MIN,1451
+SERVO6_MAX,1749
 
 # Pitot: bus 1 = the board's I2C connector (DA2/CL2), 0 = the DA1/CL1 pads. Assumed wired like "pianka"
 ARSPD_BUS,1

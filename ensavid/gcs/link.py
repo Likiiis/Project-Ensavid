@@ -26,8 +26,12 @@ def resolve(link):
     also on USB (it takes /dev/ttyACM0 when plugged in first) is never mistaken for the flight controller."""
     if link == "usb":
         found = sorted(glob.glob("/dev/serial/by-id/usb-ArduPilot_*-if00"))
+        running = [p for p in found if "-BL_" not in p]     # "...-BL_<serial>" is the bootloader, not ArduPilot
+        if running:
+            return running[0]
         if found:
-            return found[0]
+            raise LinkError("the flight controller is in its bootloader (%s): it is being flashed or just rebooting; "
+                            "wait a few seconds, or unplug and re-plug USB" % found[0])
         if not os.path.exists(LINKS["usb"]):
             raise LinkError("no flight controller on USB: no /dev/serial/by-id/usb-ArduPilot_* and no %s "
                             "(cable, or the board is in DFU/bootloader mode)" % LINKS["usb"])

@@ -36,3 +36,15 @@ def test_busy_port_is_a_link_error(monkeypatch):
     monkeypatch.setattr(link.mavutil, "mavlink_connection", busy)
     with pytest.raises(link.LinkError, match="busy"):
         link.Vehicle("/dev/x")
+
+
+def test_usb_skips_the_bootloader(monkeypatch):
+    import pytest
+    from ensavid.gcs import link
+    bl = "/dev/serial/by-id/usb-ArduPilot_MatekF405-Wing-BL_330059-if00"
+    app = "/dev/serial/by-id/usb-ArduPilot_MatekF405-Wing_330059-if00"
+    monkeypatch.setattr(link.glob, "glob", lambda pattern: [bl, app])
+    assert link.resolve("usb") == app
+    monkeypatch.setattr(link.glob, "glob", lambda pattern: [bl])
+    with pytest.raises(link.LinkError, match="bootloader"):
+        link.resolve("usb")

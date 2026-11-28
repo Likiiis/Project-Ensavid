@@ -357,6 +357,32 @@ def cmd_orient(v, args):
     return 0 if ok else 1
 
 
+def cmd_magcal(v, args):
+    """Fast compass calibration from GPS (MAV_CMD_FIXED_MAG_CAL_YAW): the nose points to a known heading."""
+    v.pump(2.0)
+    if v.armed:
+        print("refusing while armed")
+        return 2
+    gps = v.latest.get("GPS_RAW_INT")
+    if gps is None or gps.fix_type < 3:
+        print("no 3D GPS fix (fix %s, %s satellites): the fast calibration needs the position for the earth's field. "
+              "Wait outdoors with open sky (ensavid gnss), or calibrate by rotating the airframe in QGC"
+              % (None if gps is None else gps.fix_type, None if gps is None else gps.satellites_visible))
+        return 2
+    if not args.yes and input("airframe level, nose pointing to %.0f deg (0 = north), still? [y/N] " % args.heading) \
+            .strip().lower() != "y":
+        return 1
+    v.statustext.clear()
+    result = v.command(mavutil.mavlink.MAV_CMD_FIXED_MAG_CAL_YAW, args.heading, 0, 0, 0, timeout=10.0)
+    v.pump(2.0)
+    texts = [t for t in v.statustext if "mag" in t.lower() or "compass" in t.lower()]
+    print("fast compass calibration: %s %s" % ("done" if result == 0 else "FAILED (result %s)" % result,
+                                                 " / ".join(texts[-3:])))
+    if result == 0:
+        print("reboot the FC, then check: params get COMPASS_OFS_X COMPASS_OFS_Y COMPASS_OFS_Z (each below ~300)")
+    return 0 if result == 0 else 1
+
+
 def cmd_log(args):
     data, params = FL.read(args.file)
     if not data:
@@ -461,6 +487,11 @@ def build_parser():
 
     orn = sub.add_parser("orient", help="find AHRS_ORIENTATION: airframe level, then standing on its tail")
     orn.set_defaults(func=cmd_orient)
+
+    mc = sub.add_parser("magcal", help="fast compass calibration from GPS: nose to a known heading (needs a 3D fix)")
+    mc.add_argument("heading", type=float, nargs="?", default=0.0, help="where the nose points, deg (default 0 = north)")
+    mc.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+    mc.set_defaults(func=cmd_magcal)
 
     lg = sub.add_parser("log", help="analyse a DataFlash log (.BIN from the SD card), no connection needed")
     lg.add_argument("file")

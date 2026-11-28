@@ -27,7 +27,7 @@ def by_name(checks):
 
 
 def test_all_ok_with_matching_parameters():
-    checks = PF.run_checks(snapshot(), [], P.expected("pilot"), "usb")
+    checks = PF.run_checks(snapshot(), [], P.expected("pilot", airframe="pianka"), "usb")
     assert PF.worst(checks) == PF.OK, checks
 
 
@@ -73,3 +73,8 @@ def test_ekf_text_explains_constant_position_mode():
     from ensavid.gcs import preflight as PF
     text = PF.ekf_text(0xa7)          # seen on the bench: attitude, velocities, height, constant position mode
     assert "no position" in text and "compass" in text
+
+
+def test_unknown_airframe_fails():
+    checks = by_name(PF.run_checks(snapshot(), [], P.expected("pilot"), "usb"))
+    assert checks["airframe"].status == PF.FAIL and "--airframe" in checks["airframe"].detail

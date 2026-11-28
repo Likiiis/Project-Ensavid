@@ -99,14 +99,7 @@ SERVO6_FUNCTION,21
 # tail gimbal servos, DIYmore DM 8120MG: 270 deg over 500-2500 us (7.4 us/deg), driving the gimbal directly.
 # MIN/MAX = TRIM -+149 us = +-20 deg, the range the gains were tuned with (sim/airframe.json). Hard limit +-25 deg
 # (+-185 us around TRIM) in the firmware (patch 0005); tools/check_params.py and ensavid refuse anything wider.
-# TRIM = where the surface stands straight on this airframe (set on the bench with ensavid servotrim), MIN/MAX
-# move with it (ensavid servotrim does all three).
-SERVO5_MIN,1426
-SERVO5_MAX,1724
-SERVO5_TRIM,1575
-SERVO6_MIN,1501
-SERVO6_MAX,1799
-SERVO6_TRIM,1650
+# MIN/MAX/TRIM depend on how the horns sit on the servos: params/airframes/<airframe>.param.
 SERVO_BLH_MASK,3
 SERVO_BLH_OTYPE,5
 # AM32 ESCs (Skystars Jupiter 35A). No bidirectional DShot on this hwdef, so no EDT/RPM telemetry.
@@ -119,11 +112,9 @@ YAW2SRV_DAMP,0.5
 RUDD_DT_GAIN,20
 
 # --- Sensors / estimator
-# Pitot plugged into the board's I2C2 connector (DA2/CL2) = ArduPilot bus 1 (hwdef I2C_ORDER I2C1 I2C2), next to
-# the compass (QMC5883L 0x0D, pitot 0x28: no clash). On bus 0 it reported "MS4525[0]: no sensor found". Needs a reboot.
 ARSPD_TYPE,1
 ARSPD_USE,1
-ARSPD_BUS,1
+# ARSPD_BUS (which I2C the pitot is on), AHRS_ORIENTATION, the tail servo range and logging: params/airframes/
 GPS1_TYPE,1
 AHRS_EKF_TYPE,3
 # Normal sensor sources (firmware defaults, listed so params/bench/no-gnss.param can be undone by a plain push):
@@ -134,8 +125,6 @@ EK3_SRC1_POSXY,3
 EK3_SRC1_VELXY,3
 EK3_SRC1_VELZ,3
 EK3_SRC1_YAW,1
-# measured with `ensavid orient` on this airframe: the FC arrow points to the tail (level and standing poses square)
-AHRS_ORIENTATION,4
 
 # --- Conservative first-flight limits
 ROLL_LIMIT_DEG,30
@@ -160,8 +149,3 @@ RLL_RATE_P,0.35
 RLL_RATE_I,0.6
 RLL_RATE_D,0.03
 RLL2SRV_RMAX,75
-
-# --- Logging: off. There is no SD card in this aircraft, and with the file backend on and no card ArduPilot refuses to
-# arm ("PreArm: Logging failed"). No backend means no logging check. The price: no DataFlash log, so no
-# `ensavid log` after a flight. With a FAT32 microSD in the FC slot set this back to 1 (file).
-LOG_BACKEND_TYPE,0

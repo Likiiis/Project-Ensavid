@@ -87,4 +87,14 @@ def test_tail_servo_limit():
 def test_repo_files_keep_the_tail_limit():
     from ensavid.gcs import params as P
     for profile in P.PROFILES:
-        assert P.tail_servo_violations(P.expected(profile)) == []
+        for airframe in P.AIRFRAMES:
+            assert P.tail_servo_violations(P.expected(profile, airframe=airframe)) == []
+
+
+def test_airframes_are_told_apart():
+    from ensavid.gcs import params as P
+    assert {"pianka", "aero"} <= set(P.AIRFRAMES)
+    for name in P.AIRFRAMES:
+        assert P.detect_airframes(P.expected("pilot", airframe=name)) == [name]
+    assert P.detect_airframes(P.expected("pilot")) == []        # no airframe file loaded: firmware defaults
+    assert "airframe pianka" in P.describe("pilot", airframe="pianka")

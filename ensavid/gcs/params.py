@@ -11,6 +11,9 @@ PROFILES = {
 BASELINE = os.path.join(ROOT, "params", "baseline.param")
 # loaded between the baseline and the profile, in name order (same as sim/run_sitl.sh VTOL=1 and tools/check_params.py)
 LAYERS = sorted(p for p in glob.glob(os.path.join(ROOT, "params", "*.param")) if p != BASELINE)
+# one per physical airframe (FC mounting, servo trims, pitot bus, logging), after the layers and before the profile
+AIRFRAMES = {os.path.splitext(os.path.basename(p))[0]: p
+             for p in sorted(glob.glob(os.path.join(ROOT, "params", "airframes", "*.param")))}
 # SERIAL1_PROTOCOL identifies the active profile on the vehicle (23 = RCIN/CRSF, 2 = MAVLink2).
 PROFILE_BY_SERIAL1 = {23: "pilot", 2: "laptop"}
 THROTTLE_LEFT, THROTTLE_RIGHT = 73, 74     # SERVOn_FUNCTION of the left / right motor outputs
@@ -47,17 +50,33 @@ def load(path):
     return params
 
 
-def expected(profile, layers=True):
-    """Parameters the vehicle should have for the given profile ('pilot' or 'laptop').
+def expected(profile, layers=True, airframe=None):
+    """Parameters the vehicle should have for the given profile ('pilot' or 'laptop') and airframe.
 
-    layers=False leaves out params/*.param (the old conventional airframe the SITL tests still fly)."""
+    layers=False leaves out params/*.param (the old conventional airframe the SITL tests still fly). airframe=None
+    leaves out params/airframes/ (SITL: sim/sitl.param plays that part)."""
     if profile not in PROFILES:
         raise ValueError("unknown profile %r (choose: %s)" % (profile, ", ".join(PROFILES)))
+    if airframe is not None and airframe not in AIRFRAMES:
+        raise ValueError("unknown airframe %r (choose: %s)" % (airframe, ", ".join(AIRFRAMES)))
     merged = load(BASELINE)
     for path in LAYERS if layers else []:
         merged.update(load(path))
+    if airframe is not None:
+        merged.update(load(AIRFRAMES[airframe]))
     merged.update(load(PROFILES[profile]))
     return merged
+
+
+def detect_airframes(actual, tolerance=1e-3):
+    """Airframes whose every parameter the vehicle already has."""
+    found = []
+    for name, path in AIRFRAMES.items():
+        wanted = load(path)
+        if all(actual.get(k) is not None and abs(actual[k] - v) <= max(tolerance, 1e-4 * abs(v))
+               for k, v in wanted.items()):
+            found.append(name)
+    return found
 
 
 def sim_layers():
@@ -65,8 +84,9 @@ def sim_layers():
     return bool(os.environ.get("VTOL"))
 
 
-def describe(profile, layers=True):
+def describe(profile, layers=True, airframe=None):
     names = ["baseline"] + ([os.path.splitext(os.path.basename(p))[0] for p in LAYERS] if layers else [])
+    names += ["airframe %s" % airframe] if airframe else []
     return " + ".join(names + ["%s profile" % profile])
 
 

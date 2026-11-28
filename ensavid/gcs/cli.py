@@ -44,8 +44,26 @@ def _layers(sim):
     return P.sim_layers() if sim else True
 
 
-def _expected(profile, sim, extra=()):
-    exp = P.expected(profile, _layers(sim))
+class AirframeError(Exception):
+    pass
+
+
+def _airframe(args, actual):
+    """The airframe to compare with: --airframe, else the one the vehicle already matches; None in SITL."""
+    if args.sim:
+        return None
+    if args.airframe:
+        return args.airframe
+    found = P.detect_airframes(actual)
+    if len(found) == 1:
+        return found[0]
+    raise AirframeError("which airframe? %s; pass --airframe %s"
+                        % ("the vehicle matches none of the airframe files" if not found
+                           else "the vehicle matches several (%s)" % ", ".join(found), "|".join(P.AIRFRAMES)))
+
+
+def _expected(profile, sim, extra=(), airframe=None):
+    exp = P.expected(profile, _layers(sim), airframe)
     if sim:
         exp.update(P.load(os.path.join(ROOT, "sim", "sitl.param")))
     for path in extra or ():
@@ -53,9 +71,9 @@ def _expected(profile, sim, extra=()):
     return exp
 
 
-def _describe(profile, args):
+def _describe(profile, args, airframe=None):
     extra = "".join(" + %s" % os.path.basename(p) for p in (getattr(args, "extra", None) or ()))
-    return P.describe(profile, _layers(args.sim)) + extra
+    return P.describe(profile, _layers(args.sim), airframe) + extra
 
 
 def cmd_params_diff(v, args):
@@ -64,8 +82,13 @@ def cmd_params_diff(v, args):
     if profile is None:
         print("cannot detect the profile from SERIAL1_PROTOCOL; pass --profile")
         return 2
-    differences = P.diff(_expected(profile, args.sim, args.extra), actual)
-    print("expected: %s, %d parameters on the vehicle" % (_describe(profile, args), len(actual)))
+    try:
+        airframe = _airframe(args, actual)
+    except AirframeError as e:
+        print(e)
+        return 2
+    differences = P.diff(_expected(profile, args.sim, args.extra, airframe), actual)
+    print("expected: %s, %d parameters on the vehicle" % (_describe(profile, args, airframe), len(actual)))
     for name, want, have in differences:
         print("  %-18s vehicle=%-10s repo=%g" % (name, "missing" if have is None else "%g" % have, want))
     print("no differences" if not differences else "%d difference(s)" % len(differences))
@@ -78,7 +101,12 @@ def cmd_params_push(v, args):
         print("refusing to write parameters while armed")
         return 2
     actual = v.fetch_params()
-    expected = _expected(args.profile, args.sim, args.extra)
+    try:
+        airframe = _airframe(args, actual)
+    except AirframeError as e:
+        print(e)
+        return 2
+    expected = _expected(args.profile, args.sim, args.extra, airframe)
     bad = P.tail_servo_violations(dict(actual, **expected))
     if bad:
         print("refusing: the tail servos would go beyond the 25 deg limit: " + "; ".join(bad))
@@ -90,7 +118,7 @@ def cmd_params_push(v, args):
              "flight controller and run the same command again until this list stops shrinking. What is left then is\n"
              "not in this firmware." % (len(missing), ", ".join(missing[:8]) + (" ..." if len(missing) > 8 else "")))
     if not differences:
-        print("vehicle already matches %s" % _describe(args.profile, args))
+        print("vehicle already matches %s" % _describe(args.profile, args, airframe))
         if missing:
             print(later)
         return 0
@@ -106,6 +134,22 @@ def cmd_params_push(v, args):
     print("written. Reboot the flight controller: SERIAL*, MAV*, SERVO_BLH_*, Q_ENABLE and similar need a reboot.")
     if missing:
         print(later)
+    return 0
+
+
+def cmd_params_save(v, args):
+    """Every parameter of the vehicle, calibrations included, to a file params push --extra can load back."""
+    actual = v.fetch_params()
+    found = P.detect_airframes(actual)
+    folder = os.path.dirname(os.path.abspath(args.file))
+    os.makedirs(folder, exist_ok=True)
+    with open(args.file, "w") as f:
+        f.write("# full parameter dump of the vehicle, %d parameters, airframe %s\n"
+                % (len(actual), "/".join(found) or "unknown"))
+        f.write("# restore: params push --profile ... --extra %s (then reboot and push again)\n" % args.file)
+        for name in sorted(actual):
+            f.write("%s,%.7g\n" % (name, actual[name]))
+    print("saved %d parameters to %s" % (len(actual), args.file))
     return 0
 
 
@@ -182,7 +226,7 @@ def collect_snapshot(v, seconds=5.0):
 def cmd_preflight(v, args):
     msgs, texts = collect_snapshot(v)
     actual = v.fetch_params()
-    checks = PF.run_checks(msgs, texts, actual, v.link_name, sim=args.sim)
+    checks = PF.run_checks(msgs, texts, actual, v.link_name, sim=args.sim, airframe=args.airframe)
     for c in checks:
         print("[%-4s] %-11s %s" % (c.status, c.name, c.detail))
     result = PF.worst(checks)
@@ -328,6 +372,9 @@ def build_parser():
     ap.add_argument("--link", default="usb", help="usb, elrs, sitl, sitl-elrs or a pymavlink string")
     ap.add_argument("--baud", type=int, default=115200)
     ap.add_argument("--sim", action="store_true", help="also expect the SITL-only overrides in sim/sitl.param")
+    ap.add_argument("--airframe", choices=sorted(P.AIRFRAMES), default=os.environ.get("ENSAVID_AIRFRAME") or None,
+                    help="airframe file in params/airframes (default: $ENSAVID_AIRFRAME, else the one the vehicle "
+                         "already matches)")
     sub = ap.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("params", help="compare or write parameters against the repository")
@@ -344,6 +391,9 @@ def build_parser():
                    help="write this file on top, e.g. params/bench/no-gnss.param for bench tests without GPS/compass; "
                         "a later push without it restores the normal values")
     w.set_defaults(func=cmd_params_push)
+    sv = psub.add_parser("save", help="save every parameter of the vehicle (calibrations included) to a file")
+    sv.add_argument("file", help="e.g. params/snapshots/pianka.param")
+    sv.set_defaults(func=cmd_params_save)
     gp = psub.add_parser("get", help="read parameters, e.g. params get RC2_REVERSED RCMAP_PITCH")
     gp.add_argument("names", nargs="+")
     gp.set_defaults(func=cmd_params_get)

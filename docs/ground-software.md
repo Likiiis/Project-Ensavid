@@ -26,7 +26,9 @@ python3 -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]'
 | Polecenie | Co robi |
 |---|---|
 | `ensavid --link usb preflight` | automatyczna kontrola przed lotem, kod wyjścia 1 przy błędzie |
-| `ensavid --link usb params diff [--profile pilot\|laptop]` | różnice między FC a `baseline.param` + warstwami z `params/*.param` (`tailsitter.param`) + profilem (profil wykrywa sam z `SERIAL1_PROTOCOL`) |
+| `ensavid --link usb params diff [--profile pilot\|laptop]` | różnice między FC a `baseline.param` + warstwami z `params/*.param` (`tailsitter.param`) + płatowcem z `params/airframes/` + profilem (profil wykrywa sam z `SERIAL1_PROTOCOL`, płatowiec z wartości na FC albo `--airframe`) |
+| `ensavid --link usb --airframe aero params push --profile pilot` | wybór płatowca (`pianka`, `aero`): opcja przed nazwą polecenia, albo zmienna `ENSAVID_AIRFRAME`. Bez niej narzędzie bierze płatowiec, do którego FC już pasuje, a gdy nie pasuje do żadnego, pyta |
+| `ensavid --link usb params save params/snapshots/pianka.param` | zapisuje wszystkie parametry FC (razem z kalibracjami akcelerometru, kompasu, radia) do pliku; kopia zapasowa przed zmianą płatowca albo firmware |
 | `ensavid --link usb params push --profile laptop` | wgrywa tylko różniące się parametry, po potwierdzeniu; odmawia, gdy samolot jest uzbrojony. Na świeżym firmware powtórz po restarcie FC: parametry `Q_*` pojawiają się dopiero po `Q_ENABLE`, a `Q_TAILSIT_*` po `Q_TAILSIT_ENABLE` |
 | `ensavid --link elrs status --watch` | status co sekundę: tryb, wysokość, prędkość, GPS, bateria, RSSI |
 | `ensavid --link elrs mission upload plik.waypoints` | wgrywa misję (format QGC WPL 110, jak zapisuje QGroundControl / Mission Planner) i sprawdza ją odczytem |
@@ -63,6 +65,22 @@ Pady `5V` FC nie są zasilane z USB: do `preflight` przez USB podłącz akumulat
 | prearm | testy przed uzbrojeniem ArduPilota nie przechodzą (z treścią komunikatów `PreArm`) |
 | airspeed | ostrzeżenie, gdy na ziemi pitot pokazuje ≥ 3 m/s |
 | rc | mniej niż 6 kanałów; ostrzeżenie, gdy przełącznik uzbrajania CH5 jest w górze |
+
+## Płatowce (`params/airframes/`)
+
+Wszystko, co zależy od konkretnego egzemplarza, a nie od projektu, jest w osobnym pliku płatowca: montaż FC
+(`AHRS_ORIENTATION`, z `ensavid orient`), środki i zakres serw ogona (z `ensavid servotrim`), magistrala pitota
+(`ARSPD_BUS`) i logowanie (`LOG_BACKEND_TYPE`, karta SD albo jej brak). Każdy plik płatowca ustawia te same parametry
+(`tools/check_params.py` to sprawdza), więc zmiana płatowca nadpisuje wszystkie.
+
+| Płatowiec | Co to jest |
+|---|---|
+| `pianka` | piankowy płatowiec testowy z listopada 2026: wartości zmierzone na stole (FC strzałką do ogona, serwa 1575/1650, pitot na złączu I2C, bez karty SD) |
+| `aero` | docelowy płatowiec (model z CAD w `sim/airframe.json`), jeszcze niezbudowany: wartości startowe do zmierzenia tak samo jak w `pianka` |
+
+Kalibracje (akcelerometr, kompas, radio) są tylko na FC, nie w repo. Przed przeniesieniem FC do innego płatowca zrób
+kopię: `ensavid --link usb params save params/snapshots/<nazwa>.param`. Po przeniesieniu: `--airframe aero params push`,
+`orient`, `servotrim`, kalibracje, a zmierzone wartości wpisz do `params/airframes/aero.param`.
 
 ## Typowe użycie
 

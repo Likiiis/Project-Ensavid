@@ -47,8 +47,9 @@ def decode_version(flight_sw_version):
     return "%d.%d.%d" % ((v >> 24) & 0xFF, (v >> 16) & 0xFF, (v >> 8) & 0xFF)
 
 
-def run_checks(msgs, statustext, actual_params, link_name, sim=False):
-    """msgs: {type: latest message}. Returns a list of Check."""
+def run_checks(msgs, statustext, actual_params, link_name, sim=False, airframe=None):
+    """msgs: {type: latest message}. airframe: params/airframes name, None = the one the vehicle matches (not in
+    SITL). Returns a list of Check."""
     out = []
 
     ver = msgs.get("AUTOPILOT_VERSION")
@@ -77,7 +78,15 @@ def run_checks(msgs, statustext, actual_params, link_name, sim=False):
         else:
             out.append(Check(OK, "profile", profile))
         layers = P.sim_layers() if sim else True
-        expected = P.expected(profile, layers)
+        if not sim and airframe is None:
+            found = P.detect_airframes(actual_params)
+            if len(found) == 1:
+                airframe = found[0]
+            else:
+                out.append(Check(FAIL, "airframe", "%s: pass --airframe %s" % (
+                    "matches no airframe file" if not found else "matches several (%s)" % ", ".join(found),
+                    "|".join(P.AIRFRAMES))))
+        expected = P.expected(profile, layers, airframe)
         if sim:
             expected.update(P.load(os.path.join(ROOT, "sim", "sitl.param")))
         differences = P.diff(expected, actual_params)
@@ -88,7 +97,8 @@ def run_checks(msgs, statustext, actual_params, link_name, sim=False):
             more = "" if len(wrong) <= 5 else " and %d more" % (len(wrong) - 5)
             out.append(Check(FAIL, "parameters", shown + more))
         else:
-            out.append(Check(OK, "parameters", "match %s%s" % (P.describe(profile, layers), " + sim" if sim else "")))
+            out.append(Check(OK, "parameters", "match %s%s" % (P.describe(profile, layers, airframe),
+                                                                " + sim" if sim else "")))
         if missing:
             # On the board a missing parameter means the firmware lacks the feature. The SITL build
             # has no DShot/BLHeli output, so its SERVO_BLH_* parameters do not exist there.

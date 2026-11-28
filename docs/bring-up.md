@@ -11,10 +11,12 @@ Pliki dla 4.7.1 (target `MatekF405-Wing`):
 
 ## 2. PARAMETRY
 
-1. Wczytaj `params/baseline.param`, potem `params/tailsitter.param` (start z ogona, zawis; patrz `docs/vtol.md`), na końcu jeden
-   profil z `params/profiles/` (pilot albo laptop, patrz `docs/control-modes.md`). Zapisz, a następnie zrestartuj FC: dopiero
+1. Wczytaj `params/baseline.param`, potem `params/tailsitter.param` (start z ogona, zawis; patrz `docs/vtol.md`), potem plik
+   płatowca z `params/airframes/` (`pianka` albo `aero`: montaż FC, środki serw, magistrala pitota, logowanie), na końcu
+   jeden profil z `params/profiles/` (pilot albo laptop, patrz `docs/control-modes.md`). Zapisz, a następnie zrestartuj FC: dopiero
    po restarcie wyjścia 1–2 przechodzą na DShot i regulatory przestają się co 2–3 s restartować z melodią startową.
-   Najprościej: `ensavid --link usb params push --profile pilot` (ładuje wszystkie trzy pliki), restart FC i to samo jeszcze
+   Najprościej: `ensavid --link usb --airframe pianka params push --profile pilot` (ładuje wszystkie pliki; `--airframe`
+   można pominąć, gdy FC już pasuje do jednego płatowca), restart FC i to samo jeszcze
    raz, aż narzędzie przestanie zgłaszać brakujące parametry (zwykle 3 przebiegi: najpierw pojawia się `Q_*`, potem `Q_TAILSIT_*`).
 2. Sprawdź w narzędziu, że `SERIAL1_PROTOCOL` zgadza się z profilem (23 pilot / 2 laptop), CH5 uzbraja, a tryby lotu na CH6 działają zgodnie z komentarzem w pliku.
 3. Ustaw `BATT_CAPACITY` (mAh) zgodnie z pakietem.

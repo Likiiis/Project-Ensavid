@@ -221,7 +221,11 @@ def main():
     # layers: params/*.param besides the baseline (e.g. tailsitter.param), loaded between baseline and profile
     layers = sorted(os.path.join(ROOT, "params", f) for f in os.listdir(os.path.join(ROOT, "params"))
                     if f.endswith(".param") and f != "baseline.param")
-    files = args.files or [base] + layers + profiles
+    airframes_dir = os.path.join(ROOT, "params", "airframes")
+    airframes = sorted(
+        os.path.join(airframes_dir, f) for f in os.listdir(airframes_dir) if f.endswith(".param")
+    ) if os.path.isdir(airframes_dir) else []
+    files = args.files or [base] + layers + airframes + profiles
 
     errors, warnings, parsed, notes = [], [], {}, []
     for path in files:
@@ -242,14 +246,20 @@ def main():
             for name in sorted(set(params) & set(parsed[other])):
                 errors.append("%s: %s also set in %s" % (os.path.relpath(path, ROOT), name, os.path.relpath(other, ROOT)))
 
-    # Every profile must set the same parameters, so loading one overwrites the other.
-    others = [p for p in parsed if p not in lower]
-    if len(others) > 1:
-        keys = {p: set(parsed[p]) for p in others}
-        union = set().union(*keys.values())
-        for path in others:
-            for name in sorted(union - keys[path]):
-                errors.append("%s: %s is set by another profile but not here" % (os.path.relpath(path, ROOT), name))
+    # Every profile must set the same parameters, so loading one overwrites the other; the same for the airframes.
+    # Airframes and profiles must not share parameters either.
+    for group, label in (([p for p in parsed if p in airframes], "airframe"),
+                         ([p for p in parsed if p not in lower and p not in airframes], "profile")):
+        if len(group) > 1:
+            keys = {p: set(parsed[p]) for p in group}
+            union = set().union(*keys.values())
+            for path in group:
+                for name in sorted(union - keys[path]):
+                    errors.append("%s: %s is set by another %s but not here" % (os.path.relpath(path, ROOT), name, label))
+    for a in (p for p in parsed if p in airframes):
+        for prof in (p for p in parsed if p not in lower and p not in airframes):
+            for name in sorted(set(parsed[a]) & set(parsed[prof])):
+                errors.append("%s: %s also set in %s" % (os.path.relpath(prof, ROOT), name, os.path.relpath(a, ROOT)))
 
     # The tail gimbal servos may never be set wider than the firmware's hard limit (patch 0005), in any combination
     # the tools load: baseline + layers alone, and with each profile or bench file on top.
@@ -260,10 +270,17 @@ def main():
     stack = {}
     for path in [base] + layers:
         stack.update(values(path))
-    combos = [("baseline + layers", stack)]
-    for path in files:
-        if path != base and path not in layers:
-            combos.append(("baseline + layers + " + os.path.relpath(path, ROOT), dict(stack, **values(path))))
+    # without an airframe file the servo range is the firmware default; with airframes only full stacks count
+    combos = [] if airframes else [("baseline + layers", stack)]
+    tops = [p for p in files if p != base and p not in layers and p not in airframes]
+    for frame in airframes or [None]:
+        framed = dict(stack, **values(frame)) if frame else stack
+        frame_label = " + " + os.path.relpath(frame, ROOT) if frame else ""
+        if frame:
+            combos.append(("baseline + layers" + frame_label, framed))
+        for path in tops:
+            combos.append(("baseline + layers%s + %s" % (frame_label, os.path.relpath(path, ROOT)),
+                           dict(framed, **values(path))))
     for label, merged in combos:
         errors.extend(tail_servo_errors(merged, label))
 

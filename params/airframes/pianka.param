@@ -1,0 +1,25 @@
+# Airframe "pianka": the foam test airframe on the bench in November 2026. Loaded after baseline.param and the layers,
+# before the profile: python -m ensavid.gcs.cli --link usb --airframe pianka params push --profile pilot
+# Every airframe file sets the same parameters (tools/check_params.py checks it), so switching airframes overwrites
+# all of them. Calibrations (accelerometer, compass, radio) are not here: they live on the FC only; keep a full copy
+# with `ensavid params save`.
+
+# FC mounting, measured with `ensavid orient`: the FC arrow points to the tail (level and standing poses square)
+AHRS_ORIENTATION,4
+
+# Tail servos (DM 8120MG, 270 deg): TRIM where the surface stands straight, found with `ensavid servotrim`;
+# MIN/MAX = TRIM -+149 us (+-20 deg). Pitch on output 5, yaw on output 6 (plugs swapped back on the bench).
+SERVO5_TRIM,1575
+SERVO5_MIN,1426
+SERVO5_MAX,1724
+SERVO6_TRIM,1650
+SERVO6_MIN,1501
+SERVO6_MAX,1799
+
+# Pitot plugged into the board's I2C2 connector (DA2/CL2) = ArduPilot bus 1 (hwdef I2C_ORDER I2C1 I2C2), next to the
+# compass (QMC5883L 0x0D, pitot 0x28). On bus 0 it reported "MS4525[0]: no sensor found". Needs a reboot.
+ARSPD_BUS,1
+
+# No SD card: with the file backend and no card ArduPilot refuses to arm ("PreArm: Logging failed"); no backend means
+# no logging check, and no DataFlash log after a flight. With a FAT32 microSD set this to 1.
+LOG_BACKEND_TYPE,0

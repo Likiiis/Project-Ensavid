@@ -1,9 +1,10 @@
-# Airframe "aero": the target airframe (the CAD model in sim/airframe.json). Not built or measured yet: the values
-# below are starting points; replace each one on the bench, as for "pianka":
+# Airframe "aero": the target airframe (the CAD model in sim/airframe.json). FC mounting and servo trims measured on
+# the bench (November 2026); pitot bus and logging as on "pianka":
 #   python -m ensavid.gcs.cli --link usb --airframe aero params push --profile pilot
 # Every airframe file sets the same parameters (tools/check_params.py checks it).
 
-# FC mounting: TO MEASURE with `ensavid orient` once the FC sits in this airframe (0 = arrow to the nose, labels up)
+# FC mounting, measured with `ensavid orient`: arrow to the nose, labels up (match 0.99; standing on the tail the
+# board is square to the thrust axis within 1 deg, the "level" pose on the bench was about 8 deg nose down)
 AHRS_ORIENTATION,0
 
 # Tail servos (DM 8120MG, 270 deg): TRIM where the surface stands straight, found on the bench with

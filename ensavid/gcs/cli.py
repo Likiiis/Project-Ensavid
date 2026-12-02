@@ -325,10 +325,14 @@ def cmd_groundtest(v, args):
 
 
 def cmd_motortest(v, args):
-    if not 0 < args.percent <= 30:
-        print("percent must be 1-30 on the bench")
+    if not 0 < args.percent <= 100:
+        print("percent must be 1-100")
         return 2
     if not _confirm(args, "PROPELLERS OFF? %s motor at %d %% for %.0f s" % (args.motor, args.percent, args.time)):
+        return 1
+    if args.percent > 30 and not args.yes and input(
+            "above 30 %% the motor runs fast and the airframe shakes: hold it down, nothing loose near the motor. "
+            "Type FULL to go on: ").strip() != "FULL":
         return 1
     ok, lines = MT.run(v, args.motor, args.percent, args.time)
     for line in lines:
@@ -467,7 +471,8 @@ def build_parser():
 
     mt = sub.add_parser("motortest", help="spin one motor disarmed (props off) and check the FC outputs")
     mt.add_argument("motor", choices=sorted(MT.SEQ))
-    mt.add_argument("percent", type=int, nargs="?", default=15, help="throttle 1-30 %% (default 15)")
+    mt.add_argument("percent", type=int, nargs="?", default=15,
+                    help="throttle 1-100 %% (default 15; above 30 asks once more)")
     mt.add_argument("--time", type=float, default=3.0, help="seconds (default 3)")
     mt.add_argument("--yes", action="store_true", help="do not ask for confirmation")
     mt.set_defaults(func=cmd_motortest)

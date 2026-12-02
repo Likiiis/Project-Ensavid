@@ -9,13 +9,15 @@ at SERVOn_MIN whatever motor and throttle were asked for (1100 by default:
 10 % on DShot), so the QGC/MP motor test did not work.
 
 Re-apply the test output in Tailsitter::output(), after the plane code,
-with both motors at their minimum first. master has the same code
+with both motors at their minimum first, and hold the tail surfaces at trim:
+the FC counts as armed during the test and the stabilisation moved the tail
+on the bench. master has the same code
 (checked 2026-11).
 
 diff --git a/ArduPlane/tailsitter.cpp b/ArduPlane/tailsitter.cpp
 --- a/ArduPlane/tailsitter.cpp
 +++ b/ArduPlane/tailsitter.cpp
-@@ -298,8 +298,17 @@
+@@ -298,8 +298,22 @@
   */
  void Tailsitter::output(void)
  {
@@ -32,6 +34,11 @@ diff --git a/ArduPlane/tailsitter.cpp b/ArduPlane/tailsitter.cpp
 +        // minimum and write the tested output again, after the plane code.
 +        motors->output_min();
 +        quadplane.motor_test_output();
++        // the FC counts as armed during the test, so the plane's stabilisation would move the tail on the bench:
++        // hold the surfaces at trim while only the motors are tested
++        SRV_Channels::set_output_scaled(SRV_Channel::k_elevator, 0);
++        SRV_Channels::set_output_scaled(SRV_Channel::k_rudder, 0);
++        SRV_Channels::set_output_scaled(SRV_Channel::k_aileron, 0);
          return;
      }
  

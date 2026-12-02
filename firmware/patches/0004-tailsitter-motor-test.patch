@@ -11,7 +11,8 @@ at SERVOn_MIN whatever motor and throttle were asked for (1100 by default:
 Re-apply the test output in Tailsitter::output(), after the plane code,
 with both motors at their minimum first, and hold the tail surfaces at trim:
 the FC counts as armed during the test and the stabilisation moved the tail
-on the bench. master has the same code
+on the bench. Motor 5 runs both throttles at once (bench thrust test of the
+whole drive). master has the same code
 (checked 2026-11).
 
 diff --git a/ArduPlane/tailsitter.cpp b/ArduPlane/tailsitter.cpp
@@ -42,3 +43,18 @@ diff --git a/ArduPlane/tailsitter.cpp b/ArduPlane/tailsitter.cpp
          return;
      }
  
+diff --git a/libraries/AP_Motors/AP_MotorsTailsitter.cpp b/libraries/AP_Motors/AP_MotorsTailsitter.cpp
+--- a/libraries/AP_Motors/AP_MotorsTailsitter.cpp
++++ b/libraries/AP_Motors/AP_MotorsTailsitter.cpp
+@@ -249,6 +249,11 @@
+             // left tilt servo
+             SRV_Channels::set_output_pwm(SRV_Channel::k_tiltMotorLeft, pwm);
+             break;
++        case 5:
++            // both throttles at once (bench thrust test of the whole drive)
++            SRV_Channels::set_output_pwm(SRV_Channel::k_throttleRight, pwm);
++            SRV_Channels::set_output_pwm(SRV_Channel::k_throttleLeft, pwm);
++            break;
+         default:
+             // do nothing
+             break;

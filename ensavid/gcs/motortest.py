@@ -8,7 +8,7 @@ import time
 from pymavlink import mavutil
 
 # AP_MotorsTailsitter test order: 1 right throttle, 2 right tilt, 3 left throttle, 4 left tilt
-SEQ = {"right": 1, "left": 3}
+SEQ = {"right": 1, "left": 3, "both": 5}       # 5: both throttles at once (patch 0004)
 FUNCTION = {"right": 74, "left": 73}       # SERVOn_FUNCTION ThrottleRight / ThrottleLeft
 TOLERANCE = 15                             # us, SERVO_OUTPUT_RAW against the computed test PWM
 MAX_OUTPUT = 8                             # SERVO_OUTPUT_RAW servo1..servo8
@@ -53,6 +53,8 @@ def run(v, motor, percent, seconds):
     if not params["Q_ENABLE"]:
         return False, ["Q_ENABLE is 0: the vehicle does not have the tailsitter parameters (fresh firmware or reset "
                        "parameters?). Run params diff / params push (docs/bring-up.md), then try again"]
+    if motor == "both":
+        return _run_both(v, params, percent, seconds)
     out = output_of(params, FUNCTION[motor])
     other_motor = "left" if motor == "right" else "right"
     other = output_of(params, FUNCTION[other_motor])
@@ -93,4 +95,43 @@ def run(v, motor, percent, seconds):
         lines.append("%s motor = output %d: peak %s us (minimum %d)" % (other_motor, other, peak.get(other), pwm_min))
     lines += ["texts: %s" % " / ".join(v.statustext[-4:])] if v.statustext else []
     lines.append(text)
+    return ok, warnings + lines
+
+
+def _run_both(v, params, percent, seconds):
+    """Both motors at once (motor 5 of the patched tailsitter motor test)."""
+    outs = {m: output_of(params, FUNCTION[m]) for m in ("left", "right")}
+    if None in outs.values():
+        return False, ["left and right throttle outputs (functions 73/74) not both assigned"]
+    pwm_min, pwm_max = int(params["Q_M_PWM_MIN"] or 1000), int(params["Q_M_PWM_MAX"] or 2000)
+    expected = test_pwm(percent, pwm_min, pwm_max)
+    v.pump(1.0)
+    if v.armed:
+        return False, ["vehicle is armed: the motor test only starts disarmed"]
+    warnings = []
+    status = v.latest.get("SYS_STATUS")
+    if status is not None and 0 <= status.voltage_battery < BATTERY_MIN_MV:
+        warnings.append("WARNING: battery %.2f V, is it connected?" % (status.voltage_battery / 1000.0))
+    v.statustext.clear()
+    result = v.command(mavutil.mavlink.MAV_CMD_DO_MOTOR_TEST, SEQ["both"],
+                       mavutil.mavlink.MOTOR_TEST_THROTTLE_PERCENT, percent, seconds, 0, 0)
+    if result != mavutil.mavlink.MAV_RESULT_ACCEPTED:
+        return False, warnings + ["motor test refused (result %s) %s" % (result, " / ".join(v.statustext[-3:]))]
+    peak = {m: 0 for m in outs}
+    end = time.time() + seconds
+    while time.time() < end:
+        msg = v.wait_for("SERVO_OUTPUT_RAW", 1.0)
+        if msg is not None:
+            for m, n in outs.items():
+                peak[m] = max(peak[m], getattr(msg, "servo%d_raw" % n))
+    v.pump(1.0)
+    lines = ["%s motor = output %d: peak %d us (test PWM %d)" % (m, outs[m], peak[m], expected) for m in ("left", "right")]
+    ok = all(abs(peak[m] - expected) <= TOLERANCE for m in outs)
+    if ok:
+        lines.append("FC side OK: both outputs carry the test PWM")
+    elif all(p <= pwm_min + TOLERANCE for p in peak.values()):
+        lines.append("both outputs stayed at the minimum: firmware without motor 5 in patch 0004 (flash the current "
+                     "build), or the test was refused")
+    else:
+        lines.append("unexpected outputs")
     return ok, warnings + lines

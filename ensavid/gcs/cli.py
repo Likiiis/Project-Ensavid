@@ -328,10 +328,11 @@ def cmd_motortest(v, args):
     if not 0 < args.percent <= 100:
         print("percent must be 1-100")
         return 2
-    if not _confirm(args, "PROPELLERS OFF? %s motor at %d %% for %.0f s" % (args.motor, args.percent, args.time)):
+    which = "both motors" if args.motor == "both" else "%s motor" % args.motor
+    if not _confirm(args, "PROPELLERS OFF? %s at %d %% for %.0f s" % (which, args.percent, args.time)):
         return 1
     if args.percent > 30 and not args.yes and input(
-            "above 30 %% the motor runs fast and the airframe shakes: hold it down, nothing loose near the motor. "
+            "above 30 % the motor runs fast and the airframe shakes: hold it down, nothing loose near the motor. "
             "Type FULL to go on: ").strip() != "FULL":
         return 1
     ok, lines = MT.run(v, args.motor, args.percent, args.time)

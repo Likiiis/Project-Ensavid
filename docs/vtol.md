@@ -68,6 +68,25 @@ Model z CAD (`sim/airframe.json`, 1,45 kg), łatki 0001–0003, ustawienia jak w
 Bez łatki `0003` kurs w zawisie obracał się o ok. 15°/s, a przejście do lotu poziomego zaczynało się z tą prędkością
 przechyłu (raz skończyło się upadkiem). Z łatką kurs trzyma się przez cały lot.
 
+## Co ogranicza gaz silników
+
+Przegląd z 2026-12 (repo + domyślne wartości ArduPlane 4.7.1). Nasze pliki parametrów i łatki **nie ograniczają** mocy
+silników: `THR_MAX`, `Q_M_*`, `BATT_WATT_MAX` mają wartości domyślne. Łatki `0005`/`0006` dotyczą tylko serw ogona.
+
+| Co | Gdzie działa | Wartość | Skutek |
+|---|---|---|---|
+| `Q_M_SPIN_MAX` | tryby VTOL (QHOVER, QLOITER, QLAND, QRTL) | 0,95 (domyślne) | najwyższe wyjście na silnik to 95 % zakresu DShot |
+| drążek gazu w QHOVER | QHOVER | `Q_PILOT_SPD_UP` 2,5 m/s | drążek zadaje prędkość wznoszenia, a nie moc; regulator wysokości sam dobiera gaz (na ziemi narasta stopniowo) |
+| `Q_M_SPOOL_TIME` | uzbrojenie w trybach VTOL | 0,5 s | rozkręcenie od biegu jałowego trwa ok. 0,5 s |
+| mikser tailsittera (`AP_MotorsTailsitter`) | tryby VTOL | `Q_A_THR_MIX_MAX` 0,5 | przy pełnym gazie różnica ciągu na przechył/kurs (łatka `0003`) obniża mocniejszy silnik: średni ciąg spada, żeby zostało sterowanie |
+| `THR_MAX` | FBWA, RTL itd. (MANUAL też) | 100 % | pełny drążek = 100 % |
+| `AIRSPEED_MAX` | tryby z automatycznym gazem w locie poziomym | 21 m/s | autopilot zdejmuje gaz powyżej |
+| `Q_M_BAT_CURR_MAX`, `Q_M_BAT_VOLT_MAX/MIN`, `BATT_WATT_MAX` | wszędzie | 0 (wyłączone) | brak ograniczenia prądem / mocą |
+| `motortest` | na stole, rozbrojony | – | omija wszystko powyżej: 100 % = pełny DShot (2000 µs) |
+
+Poza FC: ESC AM32 mają własne ustawienia (odcięcie przy niskim napięciu, limit prądu, moc rozruchu). Odcięcie przy
+spadku napięcia pakietu wygląda jak „za słaby silnik” albo nagłe zatrzymanie jednego z nich: sprawdź w konfiguratorze AM32.
+
 ## Co ogranicza (z modelu)
 
 1. **Zawis jest niestabilny sam z siebie.** Ogon jest 0,47 m pod środkiem ciężkości i siedzi w strumieniu śmigieł.

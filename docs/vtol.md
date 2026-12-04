@@ -87,6 +87,54 @@ silników: `THR_MAX`, `Q_M_*`, `BATT_WATT_MAX` mają wartości domyślne. Łatki
 Poza FC: ESC AM32 mają własne ustawienia (odcięcie przy niskim napięciu, limit prądu, moc rozruchu). Odcięcie przy
 spadku napięcia pakietu wygląda jak „za słaby silnik” albo nagłe zatrzymanie jednego z nich: sprawdź w konfiguratorze AM32.
 
+## Wszystkie ograniczenia autopilota (spis)
+
+Wartości z FC pianki (`params/snapshots/pianka.param`, 2026-12); „repo” = ustawione w naszych plikach, reszta to
+domyślne ArduPlane 4.7.1. Kąty w stopniach, prędkości obrotu w °/s.
+
+| Obszar | Parametr | Wartość | Skąd | Co ogranicza |
+|---|---|---|---|---|
+| **zawis: kąty** | `Q_A_ANGLE_MAX` | 30° | domyślne | maks. przechylenie osi ciągu z drążka i od autopilota |
+| | `Q_LOIT_ANG_MAX` | 15° | domyślne | maks. przechylenie w QLOITER |
+| | `Q_A_ANG_LIM_TC` | 1 | domyślne | jak szybko kąt jest ograniczany przy braku ciągu |
+| **zawis: obroty** | `Q_A_RATE_R_MAX` / `P_MAX` / `Y_MAX` | 75 / 75 / 75 °/s | domyślne | maks. prędkość obrotu, którą zadaje regulator kąta |
+| | `Q_A_ACC_R_MAX` / `P_MAX` / `Y_MAX` | 300 / 300 / 100 | domyślne | maks. przyspieszenie kątowe (płynność odpowiedzi) |
+| | `Q_ACRO_YAW_RATE` | 90 °/s | domyślne | kurs z drążka |
+| | `Q_A_RAT_RLL_SMAX` / `PIT_SMAX` / `YAW_SMAX` | 50 | domyślne | **ogranicznik szybkości zmian wyjścia regulatora**: gdy wyjście zaczyna drgać szybciej, P+D jest automatycznie zmniejszane (ochrona przed oscylacją ogona) |
+| | `Q_A_RAT_RLL_IMAX` / `PIT_IMAX` | 0,5 | domyślne | maks. całka regulatora |
+| **zawis: pion** | `Q_PILOT_SPD_UP` / `Q_PILOT_SPD_DN` | 2,5 / (= w górę) m/s | domyślne | wznoszenie / opadanie z drążka gazu |
+| | `Q_PILOT_ACCEL_Z` | 2,5 m/s² | domyślne | przyspieszenie pionowe z drążka |
+| | `Q_LAND_FINAL_SPD` / `Q_LAND_FINAL_ALT` | 0,5 m/s / 6 m | domyślne | opadanie na końcu lądowania |
+| **zawis: poziom** | `Q_LOIT_SPEED_MS` / `Q_WP_SPD` | 5 / 5 m/s | domyślne | prędkość w QLOITER / przy powrocie VTOL |
+| | `Q_WP_SPD_UP` / `Q_WP_SPD_DN` | 2,5 / 1,5 m/s | domyślne | pion w trybach automatycznych VTOL |
+| **silniki** | `Q_M_SPIN_MAX` / `Q_M_SPIN_MIN` / `Q_M_SPIN_ARM` | 0,95 / 0,15 / 0,10 | domyślne | zakres wyjścia na silniki w trybach VTOL |
+| | `Q_A_THR_MIX_MAX` | 0,5 | domyślne | przy pełnym gazie sterowanie ma pierwszeństwo przed ciągiem |
+| | `Q_M_SPOOL_TIME` | 0,25 s | domyślne | rozkręcenie po uzbrojeniu |
+| | `Q_TAILSIT_MIN_VO` | 12 m/s | repo | **minimalny** gaz w zawisie (strumień na ogonie) |
+| | `THR_MAX` / `THR_MIN` / `THR_SLEWRATE` | 100 / 0 / 100 %/s | domyślne | gaz w locie poziomym (pełny w ok. 1 s) |
+| **ogon (serwa)** | `SERVO5/6_MIN/MAX` | TRIM ±149 µs = ±20° | repo (płatowiec) | zakres pracy regulatorów |
+| | łatka `0005` | TRIM ±185 µs = ±25° | firmware | twardy limit, nie do obejścia parametrem |
+| | `SERVO_TAIL_SLEW` | 0 (wył.) | firmware `0006` | limit prędkości serw, wyłączony (patrz `docs/firmware.md`) |
+| | `Q_TAILSIT_VT_R_P` / `VT_P_P` / `VT_Y_P` | 2 / 2 / 1 | repo / domyślne | ile wyjścia regulatora zawisu idzie na ogon |
+| | `Q_TAILSIT_GSCMIN` / `GSCMAX` | 0,4 / 2 | domyślne | skalowanie wzmocnień ze strumienia śmigieł |
+| **lot poziomy: kąty** | `ROLL_LIMIT_DEG` | 30° | repo | przechył |
+| | `PTCH_LIM_MAX_DEG` / `PTCH_LIM_MIN_DEG` | 30 / −30° | domyślne | pochylenie |
+| | `RLL2SRV_RMAX` / `PTCH2SRV_RMAX_UP/DN` | 75 / 0 (bez limitu) °/s | repo / domyślne | prędkość obrotu |
+| | `RLL_RATE_SMAX` / `PTCH_RATE_SMAX` | 150 / 150 | domyślne | ogranicznik oscylacji regulatora |
+| | `TECS_PITCH_MAX` / `TECS_PITCH_MIN` | 15 / 0 (= `PTCH_LIM`) ° | domyślne | pochylenie w trybach z automatycznym gazem |
+| **lot poziomy: prędkości** | `AIRSPEED_MIN` / `CRUISE` / `MAX` | 16 / 18 / 21 m/s | repo | zakres prędkości (TECS) |
+| | `TECS_CLMB_MAX` / `TECS_SINK_MAX` | 5 / 5 m/s | domyślne | wznoszenie / opadanie |
+| | `FBWB_CLIMB_RATE` | 2 m/s | domyślne | FBWB |
+| **przejścia** | `Q_ASSIST_SPEED` / `Q_ASSIST_ANGLE` | 13 m/s / 30° | repo / domyślne | silniki pomagają w locie poziomym poniżej / przy dużym kącie |
+| | `Q_TAILSIT_ANGLE` / `ANG_VT` | 45 / 80° | domyślne / repo | koniec przejścia do lotu poziomego / do zawisu |
+| | `Q_TAILSIT_RAT_FW` / `RAT_VT` | 18 / 30 °/s | domyślne / repo | szybkość obrotu w przejściach |
+| | `Q_TRANSITION_MS` | 2000 ms | domyślne | czas przejścia |
+| **wysokość / obszar** | `RTL_ALTITUDE` / `Q_RTL_ALT` | 60 / 15 m | repo / domyślne | powrót do domu |
+| | `FENCE_ENABLE` | 0 (wył.) | domyślne | **brak płotu** (wysokość 100 m, promień 300 m tylko gdyby był włączony) |
+| **bezpieczeństwo** | `Q_OPTIONS` bit 18 | uzbrajanie tylko w VTOL | repo | |
+| | `BATT_ARM_VOLT` / `LOW_VOLT` / `CRT_VOLT` | 11,4 / 10,5 / 9,9 V | repo | uzbrajanie / RTL / RTL |
+| | `FS_LONG_TIMEOUT` | 5 s | repo | utrata RC → RTL (w VTOL QRTL) |
+
 ## Co ogranicza (z modelu)
 
 1. **Zawis jest niestabilny sam z siebie.** Ogon jest 0,47 m pod środkiem ciężkości i siedzi w strumieniu śmigieł.

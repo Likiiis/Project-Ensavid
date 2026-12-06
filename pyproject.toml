@@ -7,7 +7,7 @@ name = "ensavid"
 version = "0.1.0"
 description = "Ground software and simulation for the Ensavid ArduPlane airframe"
 requires-python = ">=3.10"
-dependencies = ["pymavlink>=2.4"]
+dependencies = ["pymavlink>=2.4", "pyserial>=3.5"]
 
 [project.optional-dependencies]
 dev = ["pytest"]

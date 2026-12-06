@@ -48,3 +48,16 @@ def test_usb_skips_the_bootloader(monkeypatch):
     monkeypatch.setattr(link.glob, "glob", lambda pattern: [bl])
     with pytest.raises(link.LinkError, match="bootloader"):
         link.resolve("usb")
+
+
+def test_usb_on_windows_uses_pyserial(monkeypatch):
+    import pytest
+    from ensavid.gcs import link
+    monkeypatch.setattr(link.glob, "glob", lambda pattern: [])
+    monkeypatch.setattr(link, "_serial_ports", lambda: [("COM7", "ArduPilot MatekF405-Wing-BL"),
+                                                         ("COM5", "ArduPilot MatekF405-Wing")])
+    assert link.resolve("usb") == "COM5"
+    monkeypatch.setattr(link, "_serial_ports", lambda: [("COM7", "ArduPilot MatekF405-Wing-BL")])
+    with pytest.raises(link.LinkError, match="bootloader"):
+        link.resolve("usb")
+    assert link.resolve("COM9") == "COM9"            # an explicit port passes through

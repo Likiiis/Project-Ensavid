@@ -21,6 +21,23 @@ class LinkError(RuntimeError):
     pass
 
 
+ARDUPILOT_VID = 0x1209       # pid.codes VID used by ArduPilot boards (bootloader and firmware)
+
+
+def _serial_ports():
+    """[(device, text)] of the serial ports pyserial sees; text = manufacturer + product + description."""
+    try:
+        from serial.tools import list_ports
+    except ImportError:
+        return []
+    ports = []
+    for p in list_ports.comports():
+        text = " ".join(str(x) for x in (p.manufacturer, p.product, p.description) if x)
+        if p.vid == ARDUPILOT_VID or "ArduPilot" in text:
+            ports.append((p.device, text))
+    return ports
+
+
 def resolve(link):
     """Device string for a named link. 'usb' prefers the ArduPilot entry in /dev/serial/by-id, so a radio that is
     also on USB (it takes /dev/ttyACM0 when plugged in first) is never mistaken for the flight controller."""
@@ -32,6 +49,17 @@ def resolve(link):
         if found:
             raise LinkError("the flight controller is in its bootloader (%s): it is being flashed or just rebooting; "
                             "wait a few seconds, or unplug and re-plug USB" % found[0])
+        # Windows / macOS: no /dev/serial/by-id, ask pyserial (COM5, /dev/cu.usbmodem...)
+        ports = _serial_ports()
+        app = [d for d, text in ports if "-BL" not in text]
+        if app:
+            return app[0]
+        if ports:
+            raise LinkError("the flight controller is in its bootloader (%s): wait a few seconds, or unplug and "
+                            "re-plug USB" % ports[0][0])
+        if os.name == "nt":
+            raise LinkError("no ArduPilot flight controller among the COM ports: USB cable, driver, or the board is "
+                            "in DFU mode; pass --link COM5 (your port) to force one")
         if not os.path.exists(LINKS["usb"]):
             raise LinkError("no flight controller on USB: no /dev/serial/by-id/usb-ArduPilot_* and no %s "
                             "(cable, or the board is in DFU/bootloader mode)" % LINKS["usb"])

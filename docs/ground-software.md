@@ -21,6 +21,30 @@ mavproxy.py --master=udpin:0.0.0.0:14550 --out=udp:127.0.0.1:14551 --out=udp:127
 python3 -m venv .venv && . .venv/bin/activate && pip install -e '.[dev]'
 ```
 
+## Windows
+
+Narzędzie `ensavid` działa też na Windowsie. Nie działają tylko rzeczy linuksowe: budowanie firmware
+(`firmware/build.sh`), symulacja (`sim/`) i `tools/check.sh` (do nich WSL albo Linux).
+
+1. Zainstaluj **Python 3.10+** z python.org (przy instalacji zaznacz *Add python.exe to PATH*) i **Git for Windows**.
+2. W PowerShellu:
+   ```
+   git clone https://github.com/Likiiis/Project-Ensavid.git
+   cd Project-Ensavid
+   py -m venv .venv
+   .venv\Scripts\Activate.ps1
+   pip install -e .
+   ```
+   Jeśli PowerShell nie pozwala uruchomić `Activate.ps1`: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
+   (jednorazowo), albo w zwykłym `cmd`: `.venv\Scripts\activate.bat`.
+3. W każdym nowym oknie: `cd Project-Ensavid` i `.venv\Scripts\Activate.ps1` (na początku linii pojawi się `(.venv)`).
+4. Polecenia jak na Linuksie, `--link usb` sam znajdzie port COM z ArduPilotem:
+   `python -m ensavid.gcs.cli --link usb status`. Gdyby nie znalazł: `--link COM5` (numer portu z Menedżera urządzeń,
+   *Porty (COM i LPT)*). Port może mieć otwarty tylko jeden program: zamknij QGroundControl.
+5. Firmware: plik `arduplane.apj` (zbudowany na Linuksie albo przesłany) wgrywa się w QGroundControl:
+   *Vehicle Setup → Firmware*, podłącz USB, *ArduPilot → Advanced settings → Custom firmware file*.
+   Bez wybrania *Custom firmware file* QGC ściąga oficjalny firmware bez naszych łatek.
+
 ## Polecenia
 
 | Polecenie | Co robi |

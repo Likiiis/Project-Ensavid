@@ -20,3 +20,5 @@ SERVO6_TRIM,1500
 LOG_BACKEND_TYPE,1
 # the simulated board sits square to the model (baseline.param has the real FC mounting)
 AHRS_ORIENTATION,0
+# the model's propellers turn as in docs/wiring.md (left counter-clockwise seen from behind): hover yaw sign +1
+Q_TAILSIT_DTYAW,1

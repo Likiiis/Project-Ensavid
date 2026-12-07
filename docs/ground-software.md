@@ -164,7 +164,7 @@ Przebieg zweryfikowany w SITL ze skryptowym „pilotem” (`pytest -m sitl -k gr
 | modes | dół QHOVER, środek FBWA, góra RTL. Na stole przy domu ArduPlane od razu przechodzi z RTL w QRTL, to też jest zaliczone |
 | surfaces | samolot **leży poziomo, jak w locie**; reszta jak wyżej |
 | arm | samolot **stoi na ogonie**, uzbrajanie w QHOVER |
-| thrust | stoi na ogonie, QHOVER, pół gazu, **drążek kursu (CH4) w prawo → prawy silnik szybciej** (kurs w zawisie przez różnicę ciągu, łatka `0003`, `Q_TAILSIT_DTYAW`). Przy `Q_TAILSIT_DTYAW` 0 krok od razu nie przechodzi |
+| thrust | stoi na ogonie, QHOVER, pół gazu, **drążek kursu (CH4) w prawo → prawy silnik szybciej** (przy `Q_TAILSIT_DTYAW` +1; przy −1, jak w aero, lewy) (kurs w zawisie przez różnicę ciągu, łatka `0003`, `Q_TAILSIT_DTYAW`). Przy `Q_TAILSIT_DTYAW` 0 krok od razu nie przechodzi |
 
 Sprawdzone w SITL na modelu stojącym na ogonie (`VTOL=1`, „ręka” trzyma model poziomo albo pionowo): wszystkie kroki
 przechodzą, kurs w prawo daje prawemu silnikowi ok. +240 µs względem lewego.

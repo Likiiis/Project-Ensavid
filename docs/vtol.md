@@ -41,7 +41,7 @@ bez `0003` kurs w zawisie nie jest sterowany.
 | `Q_TAILSIT_GSCMSK` / `DSKLD` | 4 / 22,4 | wzmocnienia skalowane z prędkości strumienia (teoria dysku; obciążenie dysku 1,45 kg na dwa śmigła 8") |
 | `Q_TAILSIT_MIN_VO` | 12 | minimalny gaz, żeby ogon miał zawsze ≥ 12 m/s strumienia, np. przy szybkim schodzeniu |
 | `Q_TAILSIT_ANG_VT` / `RAT_VT` | 80 / 30 | powrót do zawisu: oddanie sterowania dopiero przy 80°; przy domyślnych 45° nos opadał z powrotem |
-| `Q_TAILSIT_DTYAW` / `DTYRUD` | 1 / 0,87 | kurs przez różnicę ciągu, ster znosi jej uboczny przechył (łatka `0003`; znak: lewe śmigło przeciwnie do wskazówek zegara patrząc od tyłu) |
+| `Q_TAILSIT_DTYAW` / `DTYRUD` | ±1 (płatowiec) / 0,87 | kurs przez różnicę ciągu, ster znosi jej uboczny przechył (łatka `0003`; znak: lewe śmigło przeciwnie do wskazówek zegara patrząc od tyłu)  Znak jest w pliku płatowca: `pianka` +1, `aero` −1 (oba silniki odwrócone, `SERVO_BLH_RVMASK` 3) |
 | `Q_TAILSIT_VT_R_P` + `Q_A_RAT_RLL_P`/`D` | 2 + 0,3 / 0,006 | przechył VTOL: ster dostaje 2× wyjście regulatora, różnica ciągu 1× |
 | `Q_TAILSIT_VT_P_P` + `Q_A_RAT_PIT_P`/`D` | 2 + 0,4 / 0,01 | ster wysokości dostaje 2× wyjście regulatora; potrzebne ok. 0,8, a udokumentowany zakres P kończy się na 0,5 |
 | `Q_A_RAT_PIT_FF` | 0 | z domyślnym 0,2 pętla pochylenia w QLAND wpadała w cykl graniczny ±25° przy 1 Hz |

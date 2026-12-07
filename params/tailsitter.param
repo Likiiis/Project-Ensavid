@@ -47,8 +47,7 @@ Q_TAILSIT_RAT_VT,30
 Q_TAILSIT_ANG_VT,80
 
 # --- Hover yaw (turning about the thrust axis) through the thrust split, rudder takes out its roll (patch 0003).
-# +1 for the left propeller turning counter-clockwise seen from behind (docs/wiring.md)
-Q_TAILSIT_DTYAW,1
+# Q_TAILSIT_DTYAW (its sign follows the propeller directions) is per airframe: params/airframes/.
 Q_TAILSIT_DTYRUD,0.87
 
 # --- Hover attitude gains. VTOL roll mostly through the rudder (VT_R_P 2) so the thrust split stays free for yaw;

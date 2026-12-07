@@ -16,6 +16,13 @@ SERVO6_TRIM,1600
 SERVO6_MIN,1451
 SERVO6_MAX,1749
 
+# Motor directions: both reversed by DShot command (SERVO_BLH_RVMASK 3 = outputs 1 and 2), so seen from behind the
+# left propeller turns clockwise and the right one counter-clockwise; propellers to match. The hover yaw sign follows:
+# -1 (patch 0003). In this layout the propeller torque and the wing wash behind the propellers work against each other,
+# so hover yaw is weaker than with the docs/wiring.md directions (SITL: docs/vtol.md).
+SERVO_BLH_RVMASK,3
+Q_TAILSIT_DTYAW,-1
+
 # Pitot: bus 1 = the board's I2C connector (DA2/CL2), 0 = the DA1/CL1 pads. Assumed wired like "pianka"
 ARSPD_BUS,1
 

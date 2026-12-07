@@ -16,6 +16,11 @@ SERVO6_TRIM,1650
 SERVO6_MIN,1501
 SERVO6_MAX,1799
 
+# Motor directions: left counter-clockwise, right clockwise seen from behind (docs/wiring.md), no reversal; the hover
+# yaw sign follows them: +1 for the left propeller counter-clockwise seen from behind (patch 0003)
+SERVO_BLH_RVMASK,0
+Q_TAILSIT_DTYAW,1
+
 # Pitot plugged into the board's I2C2 connector (DA2/CL2) = ArduPilot bus 1 (hwdef I2C_ORDER I2C1 I2C2), next to the
 # compass (QMC5883L 0x0D, pitot 0x28). On bus 0 it reported "MS4525[0]: no sensor found". Needs a reboot.
 ARSPD_BUS,1

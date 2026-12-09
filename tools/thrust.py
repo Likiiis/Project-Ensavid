@@ -28,6 +28,13 @@ MOTORS = {
               "55 mOhm like other 2807/2808 1300KV"),
     "x2216": ("SunnySky X2216 KV1100, APC 8x6", 4, 1.200, 28.0, 14.8, 0.054, 69,
               "SunnySky table, 14.8 V block; Rm 54 mOhm"),
+    "at2317-3s": ("T-Motor AT2317 Long Shaft KV1400, APC 8x6", 3, 1.172, 28.34, 10.76, 0.035, 80,
+                  "T-Motor bench table, 100 % row on 3S; Rm 35 mOhm; 93 C after 3 min at 100 %"),
+    "at2317-4s": ("T-Motor AT2317 Long Shaft KV1400, APC 8x6", 4, 1.703, 44.70, 14.68, 0.035, 80,
+                  "T-Motor bench table, 100 % row on 4S: 44.7 A, over the 35 A ESC and the FC current sensor"),
+    "at2317-4s-75": ("T-Motor AT2317 Long Shaft KV1400, APC 8x6, capped at 75 % (Q_M_SPIN_MAX 0.75)", 4, 1.309, 27.02,
+                     14.91, 0.0, 80, "T-Motor bench table, 75 % row on 4S (pack current); with the cap the hover "
+                     "requirement is 1.45 of the capped thrust, not 1.58"),
     "as2317": ("T-Motor AS2317 Long Shaft KV1400, APC 8x6", 3, 1.153, 30.55, 11.31, 0.0352, 81,
                "T-Motor bench table, 100 % row on 3S; Rm 35.2 mOhm, peak 48 A (180 s)"),
 }

@@ -66,7 +66,12 @@ Ciąg do ciężaru pełny / połowa / koniec pakietu (4,20 / 3,85 / 3,60 V na ce
 
 Odrzucone: śmigła 9" nie mieszczą się (promień 114 mm, do burty 112 mm), więc Flash Hobby D2836 EVO KV1100 (9×6, 90 g)
 i X2216 na 9×4,7 (ok. 13 300 obr/min, ponad limit APC SF) odpadają. Flash Hobby D3530 EVO KV1400 (1662 g na 8×6 przy 43 A)
-i T-Motor AS2317 KV1400 (ok. 48 A) przekraczają ESC 35 A i czujnik FC; wymagałyby ESC 50 A+ i osobnego zasilania napędu.
+przekracza ESC 35 A i czujnik FC; wymagałby ESC 50 A+ i osobnego zasilania napędu. T-Motor AS2317 KV1400 na 4S (ok. 48 A)
+tak samo; **na 3S** (tabela T-Motora: 1153 g przy 30,6 A i 11,3 V, 81 g) zostaje przy obecnych pakietach, ale po spadku
+napięcia i stratach daje ok. 1010 / 870 / 780 g na silnik (pełny / połowa / koniec pakietu), ciąg do ciężaru pianki
+ok. 1,31 kg: 1,53 / 1,33 / 1,18, aero ok. 1,49 kg: 1,35 / 1,17 / 1,04, przy ok. 30 A na silnik (razem ok. 60 A, limit
+czujnika FC). Oderwie piankę, ale wymogu 1,58 nie spełnia nigdzie; AT2312 KV1150 na 4S jest lepszy w każdym punkcie,
+lżejszy i bierze mniej prądu.
 T-Motor AT2317 KV1250: brak punktu 100 % w tabeli.
 
 **Pakiety 4S**: liczy się opór, nie etykieta C (zawyżana). Zmierzone wartości dla 1500–1550 mAh: 2–6,5 mΩ na celę.

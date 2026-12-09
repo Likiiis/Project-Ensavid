@@ -28,11 +28,20 @@ MOTORS = {
               "55 mOhm like other 2807/2808 1300KV"),
     "x2216": ("SunnySky X2216 KV1100, APC 8x6", 4, 1.200, 28.0, 14.8, 0.054, 69,
               "SunnySky table, 14.8 V block; Rm 54 mOhm"),
+    "as2317": ("T-Motor AS2317 Long Shaft KV1400, APC 8x6", 3, 1.153, 30.55, 11.31, 0.0352, 81,
+               "T-Motor bench table, 100 % row on 3S; Rm 35.2 mOhm, peak 48 A (180 s)"),
 }
-# all-up mass with a 4S pack (3S for the A2212): pianka weighed 1.25 kg with A2212 and 3S, +20 g motors, +70 g pack;
-# aero from the CAD model (1.45 kg with the heavier motors) + 70 g pack. Weigh them and pass --mass.
-MASSES = {"pianka": 1.34, "aero": 1.52}
-MASSES_3S = {"pianka": 1.25, "aero": 1.45}
+# all-up mass without the two motors, with a 3S 2200 mAh pack: pianka weighed 1.25 kg with two ~50 g A2212, aero from
+# the CAD model (1.45 kg with two ~60 g motors). A 4S 2200 mAh pack (Ovonic 120C: ~240 g) adds ~55 g over 3S.
+# Weigh them and pass --mass.
+FRAME_3S = {"pianka": 1.15, "aero": 1.33}
+PACK_4S_EXTRA = 0.055
+
+
+def masses_for(motor):
+    """All-up mass per airframe with this motor pair and its pack."""
+    _, cells, *_, grams, _ = MOTORS[motor]
+    return {name: kg + 2 * grams / 1000.0 + (PACK_4S_EXTRA if cells == 4 else 0.0) for name, kg in FRAME_3S.items()}
 CELLS_REST = (("full", 4.20), ("half", 3.85), ("end", 3.60))   # resting LiPo cell voltage
 INSTALL_FACTOR = 0.90          # installed / bench thrust until measured (docs/hardware.md)
 # pack + wiring: a fresh 4S 1800-2200 mAh pack of 60C and up measures ~3-5 mOhm per cell (12-20 mOhm), XT60, leads and
@@ -88,7 +97,7 @@ def table(motors, masses, ohm=PACK_OHM, install=INSTALL_FACTOR):
              "hover needs >= %.2f (clamp %.4f, Q_M_SPIN_MAX %.2f)" % (install, ohm * 1000, need, HOVER_MAX, SPIN_MAX)]
     for m in motors:
         desc, cells, *_rest, source = MOTORS[m]
-        frames = masses if masses else (MASSES if cells == 4 else MASSES_3S)
+        frames = masses if masses else masses_for(m)
         lines.append("")
         lines.append("%s, %dS (%s)" % (desc, cells, source))
         lines.append("  pack   V/cell  loaded V  thrust/motor  A/motor  " + "  ".join("%s %.2f kg" % kv for kv in frames.items()))

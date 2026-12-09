@@ -2,8 +2,9 @@
 """Hover thrust budget of the tailsitter: thrust-to-weight over the pack for candidate motors (docs/hardware.md).
 
 From one manufacturer bench point (100 % throttle on the target pack: thrust T0, pack current I0, voltage V0) the
-thrust and current scale with the motor voltage squared (prop: T ~ n^2, P ~ n^3, motor: n ~ V). Both motors draw from
-one pack through R (pack + wiring), so the loaded voltage solves V = Vrest - 2 R I0 (V/V0)^2, a quadratic. On top:
+prop speed follows the back EMF, n ~ V - I Rm (Rm: the motor's winding resistance), and the prop sets T ~ n^2 and
+I ~ n^2 (P ~ n^3). Both motors draw from one pack through R (pack + wiring): V = Vrest - 2 R I. With Rm = 0 this is
+T ~ V^2, I ~ V^2 and the loaded voltage solves the quadratic V = Vrest - 2 R I0 (V/V0)^2. On top:
 INSTALL_FACTOR for what the bench does not see (slipstream over the wing and nacelle, another ESC, air density, a hot
 motor, prop spread), and the autopilot limits (Q_M_SPIN_MAX with Q_M_THST_EXPO, hover throttle clamp 0.6875).
 
@@ -13,18 +14,20 @@ motor, prop spread), and the autopilot limits (Q_M_SPIN_MAX with Q_M_THST_EXPO, 
 import argparse
 import math
 
-# name: (description, cells, T0 kg, I0 A, V0 V, motor mass g, source)
+# name: (description, cells, T0 kg, I0 A, V0 V, Rm ohm, motor mass g, source)
 MOTORS = {
-    "a2212": ("A2212 1400KV, 8x4 (installed now)", 3, 0.700, 15.0, 11.1, 50,
-              "typical catalog value; the pianka did not lift with both at 100 % for 40 s"),
-    "at2312": ("T-Motor AT2312 Long Shaft KV1150, APC 8x6", 4, 1.222, 22.44, 14.53, 60,
-               "T-Motor bench table, 100 % row"),
-    "xing2-2809": ("iFlight XING2 2809 1250KV, HQ 8x4x3", 4, 1.405, 25.0, 14.9, 61,
-                   "iFlight 6S table, interpolated to 62 % duty (14.9 V on the motor), current = power / 14.9 V"),
-    "v2808": ("T-Motor Velox V2808 1300KV, Gemfan 8040-3", 4, 1.554, 32.7, 14.9, 61,
-              "T-Motor 6S table, 60 % row (14.9 V on the motor), current = 487 W / 14.9 V"),
-    "x2216": ("SunnySky X2216 KV1100, APC 8x6", 4, 1.200, 28.0, 14.8, 69,
-              "SunnySky table, 14.8 V block"),
+    "a2212": ("A2212 1400KV, 8x4 (installed now)", 3, 0.700, 15.0, 11.1, 0.08, 50,
+              "typical catalog value, Rm estimated; the pianka did not lift with both at 100 % for 40 s"),
+    "at2312": ("T-Motor AT2312 Long Shaft KV1150, APC 8x6", 4, 1.222, 22.44, 14.53, 0.075, 60,
+               "T-Motor bench table, 100 % row; Rm 75 mOhm"),
+    "xing2-2809": ("iFlight XING2 2809 1250KV, HQ 8x4x3", 4, 1.405, 25.0, 14.9, 0.065, 61,
+                   "iFlight 6S table, interpolated to 62 % duty (14.9 V on the motor), current = power / 14.9 V; "
+                   "Rm 65 mOhm"),
+    "v2808": ("T-Motor Velox V2808 1300KV, Gemfan 8040-3", 4, 1.554, 32.7, 14.9, 0.055, 61,
+              "T-Motor 6S table, 60 % row (14.9 V on the motor), current = 487 W / 14.9 V; Rm not published, "
+              "55 mOhm like other 2807/2808 1300KV"),
+    "x2216": ("SunnySky X2216 KV1100, APC 8x6", 4, 1.200, 28.0, 14.8, 0.054, 69,
+              "SunnySky table, 14.8 V block; Rm 54 mOhm"),
 }
 # all-up mass with a 4S pack (3S for the A2212): pianka weighed 1.25 kg with A2212 and 3S, +20 g motors, +70 g pack;
 # aero from the CAD model (1.45 kg with the heavier motors) + 70 g pack. Weigh them and pass --mass.
@@ -32,7 +35,9 @@ MASSES = {"pianka": 1.34, "aero": 1.52}
 MASSES_3S = {"pianka": 1.25, "aero": 1.45}
 CELLS_REST = (("full", 4.20), ("half", 3.85), ("end", 3.60))   # resting LiPo cell voltage
 INSTALL_FACTOR = 0.90          # installed / bench thrust until measured (docs/hardware.md)
-PACK_OHM = 0.040               # pack + wiring + connectors
+# pack + wiring: a fresh 4S 1800-2200 mAh pack of 60C and up measures ~3-5 mOhm per cell (12-20 mOhm), XT60, leads and
+# the FC current shunt add ~5 mOhm; 40 mOhm is a worn or cheap pack. Measure it: motortest prints it.
+PACK_OHM = 0.025
 SPIN_MAX, THST_EXPO = 0.95, 0.65
 HOVER_MAX = 0.6875             # AP_MOTORS_THST_HOVER_MAX
 MOTORS_N = 2
@@ -56,12 +61,25 @@ def required_tw(spin_max=SPIN_MAX, expo=THST_EXPO):
     return 1.0 / (HOVER_MAX * spin_max_fraction(spin_max, expo))
 
 
+def operating_point(v_rest, i0, v0, ohm, rm, n=MOTORS_N):
+    """(loaded V, speed ratio n/n0, current per motor) at full throttle with n motors on the pack."""
+    if rm <= 0:
+        v = loaded_voltage(v_rest, i0, v0, ohm, n)
+        return v, v / v0, i0 * (v / v0) ** 2
+    ratio = 1.0
+    for _ in range(500):
+        amps = i0 * ratio * ratio
+        v = v_rest - n * ohm * amps
+        ratio = 0.5 * ratio + 0.5 * (v - amps * rm) / (v0 - i0 * rm)
+    amps = i0 * ratio * ratio
+    return v_rest - n * ohm * amps, ratio, amps
+
+
 def point(motor, cell_v, ohm=PACK_OHM, install=INSTALL_FACTOR):
     """(loaded V, installed thrust kg per motor, current A per motor) at full throttle, both motors."""
-    _, cells, t0, i0, v0, _, _ = MOTORS[motor]
-    v = loaded_voltage(cells * cell_v, i0, v0, ohm)
-    scale = (v / v0) ** 2
-    return v, t0 * scale * install, i0 * scale
+    _, cells, t0, i0, v0, rm, _, _ = MOTORS[motor]
+    v, ratio, amps = operating_point(cells * cell_v, i0, v0, ohm, rm)
+    return v, t0 * ratio * ratio * install, amps
 
 
 def table(motors, masses, ohm=PACK_OHM, install=INSTALL_FACTOR):

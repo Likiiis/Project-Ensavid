@@ -21,10 +21,12 @@ pakiet 2200 mAh o niskim oporze (60–75C), ok. +70 g względem 3S.
 
 1. Punkt z tabeli producenta przy 100 % gazu na 4S: ciąg T₀, prąd z pakietu I₀, napięcie V₀. Dla silników FPV (tabele
    na 6S) wiersz z ok. 14,9 V na silniku (wypełnienie × napięcie, ok. 60 % na 6S), prąd = moc / 14,9 V.
-2. Ciąg i prąd rosną z kwadratem napięcia na silniku (śmigło: T ~ n², P ~ n³; silnik: n ~ V):
-   T = T₀·(V/V₀)², I = I₀·(V/V₀)².
-3. Oba silniki ciągną z jednego pakietu przez opór R (pakiet z przewodami, 40 mΩ):
-   V = V_spocz − 2·R·I₀·(V/V₀)², rozwiązane jako równanie kwadratowe.
+2. Obroty idą za siłą elektromotoryczną: n ~ V − I·Rm (Rm: opór uzwojenia z karty silnika), śmigło daje T ~ n² i I ~ n²
+   (P ~ n³). Bez Rm to po prostu T, I ~ V²; z Rm obroty spadają wolniej niż napięcie (spadek I·Rm maleje z prądem),
+   różnica 1–3 %.
+3. Oba silniki ciągną z jednego pakietu przez opór R (pakiet z przewodami, złączami i bocznikiem FC):
+   V = V_spocz − 2·R·I. Domyślnie **R = 25 mΩ**: świeży pakiet 4S 1800–2200 mAh 60C+ ma ok. 3–5 mΩ na celę (12–20 mΩ),
+   XT60, przewody i bocznik dokładają ok. 5 mΩ. 40 mΩ to pakiet zużyty albo tani: ciąg o 5–8 % niższy.
 4. **Straty zabudowy ×0,90**: tabela producenta zawiera sprawność śmigła, silnika i ESC, ale nie to, czego na hamowni nie
    ma: strumień zaśmigłowy opływa skrzydło i gondolę (−3…6 %), inny ESC (±2–3 %), gęstość powietrza (±3–5 %,
    producenci mierzą zwykle w 25 °C), nagrzany silnik (−1…3 %), rozrzut śmigieł (±3–5 %).
@@ -32,31 +34,44 @@ pakiet 2200 mAh o niskim oporze (60–75C), ok. +70 g względem 3S.
    przy `Q_M_THST_EXPO` 0,65 daje 91,9 % pełnego ciągu, więc ciąg do ciężaru przy 100 % gazu ≥ 1/(0,6875·0,919) =
    **1,58**. Absolutne minimum do oderwania z odrobiną sterowania to ok. 1,3.
 
-Przykład (AT2312, połowa pakietu, 3,85 V/celę = 15,4 V): V = 13,78 V, T = 1222·(13,78/14,53)²·0,90 = 990 g, aero 1,52 kg:
-2·0,990/1,52 = 1,30.
+Przykład (AT2312, połowa pakietu, 3,85 V/celę = 15,4 V, 25 mΩ): pod obciążeniem 14,31 V i 21,8 A na silnik, ciąg z hamowni
+1189 g, po stratach 1070 g; aero 1,52 kg: 2·1,070/1,52 = 1,41.
 
-### Kandydaci (zabudowany ciąg, oba silniki na 100 %, pakiet 40 mΩ)
+Granice modelu: sprawność śmigła stała (sprawdzian z teorii pędu potwierdza tylko punkt z tabeli, nie skalowanie), dane
+producentów to testy 10–180 s, a nie praca ciągła. Ostatecznie decyduje pomiar na wadze (niżej).
+
+### Kandydaci (zabudowany ciąg, oba silniki na 100 %, pakiet 25 mΩ)
 
 Masy z pakietem 4S szacowane: pianka ok. 1,34 kg (1,25 kg zważone z A2212 i 3S), aero ok. 1,52 kg (model 1,45 kg + pakiet).
 Ciąg do ciężaru pełny / połowa / koniec pakietu (4,20 / 3,85 / 3,60 V na celę spoczynkowo):
 
 | Silnik, śmigło | Masa | Ciąg/silnik, prąd (pełny pakiet) | Pianka | Aero | Zawis | Źródło danych |
 |---|---|---|---|---|---|---|
-| A2212 1400KV, 8×4, **3S** (obecne) | ok. 50 g | 658 g, 15,7 A | 1,05 / 0,90 / 0,79 | 0,91 / 0,77 / 0,68 | — | katalog; pianka nie oderwała się przez 40 s `motortest both 100` |
-| T-Motor AT2312 KV1150, APC 8×6 | 60 g | 1158 g, 23,6 A | 1,73 / 1,48 / 1,31 | 1,52 / 1,30 / 1,15 | ok. 4,9 g/W | tabela T-Motora, 100 % na 4S |
-| iFlight XING2 2809 1250KV, HQ 8×4×3 | 61 g | 1251 g, 24,7 A | 1,87 / 1,60 / 1,41 | 1,65 / 1,41 / 1,25 | ok. 4,5 g/W | tabela iFlight 6S, interpolowana |
-| T-Motor Velox V2808 1300KV, Gemfan 8040-3 | 61 g | 1300 g, 30,4 A | 1,94 / 1,67 / 1,48 | 1,71 / 1,47 / 1,30 | ok. 3,7 g/W | tabela T-Motora 6S, wiersz 60 % |
-| SunnySky X2216 KV1100, APC 8×6 | 69 g | 1053 g, 27,3 A | 1,57 / 1,35 / 1,19 | 1,39 / 1,19 / 1,05 | — | tabela SunnySky, 14,8 V |
+| A2212 1400KV, 8×4, **3S** (obecne) | ok. 50 g | 700 g, 16,7 A | 1,12 / 0,96 / 0,86 | 0,97 / 0,83 / 0,74 | — | katalog; pianka nie oderwała się przez 40 s `motortest both 100` (realnie gorzej niż model) |
+| T-Motor AT2312 KV1150, APC 8×6 | 60 g | 1240 g, 25,3 A | 1,85 / 1,60 / 1,42 | 1,63 / 1,41 / 1,26 | ok. 4,9 g/W | tabela T-Motora, 100 % na 4S |
+| iFlight XING2 2809 1250KV, HQ 8×4×3 | 61 g | 1352 g, 26,7 A | 2,02 / 1,74 / 1,55 | 1,78 / 1,53 / 1,37 | ok. 4,5 g/W | tabela iFlight 6S, interpolowana |
+| T-Motor Velox V2808 1300KV, Gemfan 8040-3 | 61 g | 1436 g, 33,6 A | 2,14 / 1,85 / 1,66 | 1,89 / 1,64 / 1,46 | ok. 3,7 g/W | tabela T-Motora 6S, wiersz 60 %; Rm szacowany |
+| SunnySky X2216 KV1100, APC 8×6 | 69 g | 1149 g, 29,8 A | 1,71 / 1,48 / 1,32 | 1,51 / 1,30 / 1,16 | — | tabela SunnySky, 14,8 V |
 
-- **Pianka** spełnia 1,58 z każdym z trzech pierwszych do ok. połowy pakietu.
-- **Aero** spełnia 1,58 tylko na pełnym pakiecie, z XING2 albo V2808. Zasady: start pionowy na pakiecie ≥ 4,0 V/celę, wczesne
-  przejście do lotu poziomego, lądowanie pionowe przed ok. 3,8 V/celę spoczynkowo. Zapas poprawiają `Q_M_SPIN_MAX` 1,0
-  przy DShot (wymóg spada do 1,45) i lżejszy płatowiec (każde 100 g to ok. 0,1 ciągu do ciężaru).
-- **V2808**: ok. 30 A na silnik przy pełnym gazie (granica ESC 35 A z zapasem, razem 60 A = limit ciągły czujnika FC);
-  śmigło trójłopatowe skraca zawis o ok. 25 % względem AT2312. **XING2** to kompromis ciąg/prąd. **AT2312** najdłuższy zawis,
-  najmniejszy zapas.
+- **Pianka** spełnia 1,58 z AT2312 do połowy pakietu, z XING2 i V2808 prawie do końca.
+- **Aero** spełnia 1,58 z V2808 do połowy pakietu, z XING2 przez ok. 1/3, z AT2312 tylko na pełnym. Zasady: start pionowy na
+  pakiecie ≥ 4,0 V/celę, wczesne przejście do lotu poziomego, lądowanie pionowe przed ok. 3,8 V/celę spoczynkowo. Zapas
+  poprawiają `Q_M_SPIN_MAX` 1,0 przy DShot (wymóg spada do 1,45) i lżejszy płatowiec (100 g to ok. 0,1 ciągu do ciężaru).
+- **Limity przy pełnym gazie na świeżym pakiecie**: V2808 ok. 34 A na silnik (ponad 30 A, ESC 35 A; razem 67 A, ponad 60 A
+  ciągłych czujnika FC) – pełny gaz tylko chwilowo albo `Q_M_SPIN_MAX` ok. 0,95. AT2312 KV1150 ok. 390 W przy katalogowych
+  350 W / 25 A (180 s): też tylko chwilowo. W zawisie (55–65 % gazu) wszystkie są daleko od limitów.
+- V2808 ma śmigło trójłopatowe: zawis o ok. 25 % krótszy niż z AT2312. **XING2** to kompromis ciąg/prąd.
 - Silniki FPV (XING2, V2808) mają zwykle mocowanie 16×16 mm M3 i wał M5 (śmigła z otworem 5 mm, pary CW/CCW), AT2312 wał
   4 mm: sprawdź pasowanie do mocowań na skrzydle przed zakupem.
+
+Odrzucone: śmigła 9" nie mieszczą się (promień 114 mm, do burty 112 mm), więc Flash Hobby D2836 EVO KV1100 (9×6, 90 g)
+i X2216 na 9×4,7 (ok. 13 300 obr/min, ponad limit APC SF) odpadają. Flash Hobby D3530 EVO KV1400 (1662 g na 8×6 przy 43 A)
+i T-Motor AS2317 KV1400 (ok. 48 A) przekraczają ESC 35 A i czujnik FC; wymagałyby ESC 50 A+ i osobnego zasilania napędu.
+T-Motor AT2317 KV1250: brak punktu 100 % w tabeli.
+
+**Pakiety 4S**: liczy się opór, nie etykieta C (zawyżana). Zmierzone wartości dla 1500–1550 mAh: 2–6,5 mΩ na celę.
+Opór spada mniej więcej odwrotnie do pojemności, więc przy 50–65 A z pakietu lepsze jest 1800–2200 mAh niż 1000–1400 mAh
+z wysokim C (np. Tattu R-Line 1800 mAh, CNHL Black). Kup 2–3 sztuki i zmierz opór ładowarką oraz `motortest`.
 
 Zawis aero z AT2312: ok. 65 % gazu, ok. 10,5 A na silnik; pakiet 2200 mAh to ok. 5 min samego zawisu.
 

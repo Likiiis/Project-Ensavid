@@ -24,10 +24,25 @@ def test_hover_requirement_from_the_autopilot_limits():
     assert TH.required_tw(spin_max=1.0) == pytest.approx(1 / 0.6875)
 
 
+def test_operating_point_without_winding_resistance_is_the_quadratic():
+    v, ratio, amps = TH.operating_point(15.4, 22.44, 14.53, 0.040, 0.0)
+    assert v == pytest.approx(TH.loaded_voltage(15.4, 22.44, 14.53, 0.040))
+    assert ratio == pytest.approx(v / 14.53) and amps == pytest.approx(22.44 * (v / 14.53) ** 2)
+
+
+def test_winding_resistance_keeps_the_reference_point_and_softens_the_drop():
+    # at the bench voltage with no pack resistance the model returns the bench point itself
+    v, ratio, amps = TH.operating_point(14.53, 22.44, 14.53, 0.0, 0.075)
+    assert ratio == pytest.approx(1.0, abs=1e-6) and amps == pytest.approx(22.44, abs=1e-4)
+    # below it the speed falls less than the voltage: the I*Rm drop shrinks with the current
+    v, ratio, _ = TH.operating_point(15.4, 22.44, 14.53, 0.040, 0.075)
+    assert ratio > v / 14.53
+
+
 def test_installed_thrust_applies_the_factor():
-    _, bench, _ = TH.point("at2312", 3.85, install=1.0)
-    _, installed, _ = TH.point("at2312", 3.85)
-    assert bench == pytest.approx(1.099, abs=0.002)
+    _, bench, _ = TH.point("at2312", 3.85, ohm=0.040, install=1.0)
+    _, installed, _ = TH.point("at2312", 3.85, ohm=0.040)
+    assert bench == pytest.approx(1.110, abs=0.003)
     assert installed == pytest.approx(bench * TH.INSTALL_FACTOR)
 
 

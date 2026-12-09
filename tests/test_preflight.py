@@ -41,7 +41,7 @@ def test_elrs_link_with_pilot_profile_fails():
 
 
 def test_parameter_drift_and_low_battery_fail():
-    actual = P.expected("pilot")
+    actual = P.expected("pilot", airframe="pianka")   # battery thresholds are per airframe
     actual["ROLL_LIMIT_DEG"] = 60
     checks = by_name(PF.run_checks(snapshot(volts=11.0), [], actual, "usb"))
     assert checks["parameters"].status == PF.FAIL and "ROLL_LIMIT_DEG" in checks["parameters"].detail

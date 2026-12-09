@@ -28,3 +28,10 @@ ARSPD_BUS,1
 # No SD card: with the file backend and no card ArduPilot refuses to arm ("PreArm: Logging failed"); no backend means
 # no logging check, and no DataFlash log after a flight. With a FAT32 microSD set this to 1.
 LOG_BACKEND_TYPE,0
+
+# Battery thresholds for the pack this airframe flies: low 3.5 V/cell, critical 3.3 V/cell, arm >= 3.8 V/cell.
+# 3S now (A2212 motors). With the new motors on 4S (2x T-Motor AT2312 KV1150, docs/hardware.md) set
+# BATT_LOW_VOLT 14.0, BATT_CRT_VOLT 13.2, BATT_ARM_VOLT 15.2 and BATT_CAPACITY to the pack.
+BATT_LOW_VOLT,10.5
+BATT_CRT_VOLT,9.9
+BATT_ARM_VOLT,11.4

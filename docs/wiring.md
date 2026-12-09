@@ -11,8 +11,8 @@ Oznaczenia padów FC: `VBAT`, `GND`, `5V`, `Vx` (BEC serw), `DA1/CL1`, `DA2/CL2`
 
 | # | Od | Do | Uwagi | Źródło |
 |---|---|---|---|---|
-| Z1 | Akumulator 3S, **+** | FC `VBAT` (wejście PDB, 9–30 V) | przekrój i złącze dobierz do prądu szczytowego, patrz sekcja 8 | Matek |
-| Z2 | Akumulator 3S, **−** | FC `GND` | | Matek |
+| Z1 | Akumulator 3S (z nowymi silnikami 4S), **+** | FC `VBAT` (wejście PDB, 9–30 V) | przekrój i złącze dobierz do prądu szczytowego, patrz sekcja 8 | Matek |
+| Z2 | Akumulator 3S (4S), **−** | FC `GND` | | Matek |
 | Z3 | FC pad zasilania ESC nr 1 (**+**/**−**) | ESC #1 (silnik lewy) | cały prąd silników płynie przez czujnik płytki: patrz sekcja 8 | Matek, decyzja |
 | Z4 | FC pad zasilania ESC nr 2 (**+**/**−**) | ESC #2 (silnik prawy) | j.w. | Matek, decyzja |
 | Z5 | FC `5V` (BEC 5 V, 2 A ciągłe) | GPS M10Q-5883 `5V`, pitot ASPD-4525 `5V`, odbiornik RP1 V2 `5V` | pady `5V` dostają zasilanie tylko z akumulatora, nie z USB | ArduPilot, Matek |
@@ -118,7 +118,7 @@ Ustawia się to w AM32 albo bitami `SERVO_BLH_RVMASK` (1 = wyjście 1, 2 = wyjś
 
 - **Prąd przez płytkę.** Oba ESC są zasilane z padów płytki, więc cały prąd silników płynie przez jej czujnik, który ma wg Matek
   **60 A ciągłe, 104 A szczyt**. Dwa A2212 1400KV na 3S biorą typowo po 10–20 A przy pełnym gazie (zależy od śmigła), czyli razem
-  wyraźnie poniżej 60 A. Zmierz pobór wattomierzem przy pełnym gazie obu silników i nie przekraczaj 35 A na regulator.
+  wyraźnie poniżej 60 A; dwa AT2312 KV1150 na 4S z 8×6 ok. 2 × 22–24 A (ok. 48 A na świeżym pakiecie). Zmierz pobór wattomierzem przy pełnym gazie obu silników i nie przekraczaj 35 A na regulator.
   Plus: odczyt prądu i mAh z FC obejmuje cały napęd.
 - **Kompas blisko mocy.** Producent zaleca ≥10 cm od przewodów zasilających, ESC, silników i żelaza. Przy silnikach na skrzydłach i przewodach mocy w kadłubie montuj moduł GPS daleko od okablowania mocy.
 - **BEC serw.** `Vx` daje do 5 A ciągłych przy 5 V. Prąd chwilowy dwóch serw 20 kg (DM 8120MG) pod obciążeniem sprawdź w karcie producenta.

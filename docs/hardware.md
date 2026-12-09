@@ -2,28 +2,50 @@
 
 | Część | Rola | Podłączenie |
 |---|---|---|
-| Matek F405-Wing V2 | kontroler lotu | zasilanie 9–30 V; pakiet 3S (progi baterii w baseline: 10,5 V ostrzeżenie, 9,9 V krytyczne) |
+| Matek F405-Wing V2 | kontroler lotu | zasilanie 9–30 V; pakiet 3S, z nowymi silnikami 4S. Progi baterii są w pliku płatowca (`params/airframes/`): 3S 10,5 / 9,9 V, 4S 14,0 / 13,2 V (ostrzeżenie / krytyczne) |
 | Matek M10Q-5883 | GPS (u-blox M10) + kompas QMC5883L | TX/RX → R3/T3 (`SERIAL3`); SDA/SCL → `DA2/CL2` (I2C2); 5 V i GND z płytki |
 | Matek ASPD-4525 | pitot, czujnik MS4525 | wtyczka w złącze I2C płytki: `DA2/CL2` (I2C2, razem z kompasem), `ARSPD_BUS=1`; 5 V i GND z płytki |
 | RadioMaster RP1 V2 ELRS 2.4 GHz | odbiornik ELRS (CRSF albo MAVLink) | TX odbiornika → R1, RX odbiornika → T1 (`SERIAL1`), 5 V i GND |
 | 2× Skystars Jupiter 35A | regulatory | sygnał → wyjście 1 (lewy) i 2 (prawy), zasilanie z padów ESC na FC |
-| 2× A2212 1400KV | silniki (do wymiany) | po jednym na stronę, ciągnące: wały i ciąg skierowane do przodu. **Za słabe do pionowego startu**: ok. 0,7 kgf na 3S ze śmigłem 8", czyli ciąg do ciężaru ok. 1,0. Wymaganie dla nowych w sekcji niżej |
+| 2× A2212 1400KV | silniki (do wymiany) | po jednym na stronę, ciągnące: wały i ciąg skierowane do przodu. **Za słabe do pionowego startu**: katalogowo ok. 0,7 kgf na 3S ze śmigłem 8"; pianka (1,25 kg) nie oderwała się przez 40 s `motortest both 100`, czyli realnie poniżej ok. 0,62 kgf na silnik. Następcy w sekcji niżej |
 | 2× DIYmore DM 8120MG (20 kg, 270° na 500–2500 µs, cyfrowe) | serwa ogona | wyjście 5 (oś pitch) i 6 (oś yaw), napęd gimbala bezpośrednio. Zakres pracy `SERVOn_TRIM` ±149 µs = ±20° (na tym strojono regulatory), **twardy limit ±25° (±185 µs) w firmware** (łatka `0005`) |
 
-## Wymaganie dla silników (tailsitter: pionowy start i lądowanie na ogonie)
+## Silniki do pionowego startu: 2× T-Motor AT2312 Long Shaft KV1150 na 4S
 
-Zmienić można tylko silniki: śmigła zostają 8" (od osi silnika do burty kadłuba jest 112 mm), ESC Jupiter 35 A, bateria 3S.
-Do zawisu z zapasem na sterowanie potrzeba ciągu do ciężaru co najmniej 1,6 (ArduPilot zaleca zawis przy ok. połowie gazu).
+Zmienić można tylko silniki i pakiet: śmigła zostają 8" (od osi silnika do burty kadłuba jest 112 mm), ESC Jupiter 35 A
+(3–6S). Na 3S w klasie ok. 60 g ze śmigłem 8" nie da się uzyskać wymaganego ciągu przy ≤ 30 A (AT2312 KV1400: 1,05 kgf
+przy 23 A); na 6S prąd silników 2807 przekracza możliwości ESC 35 A. Wybór: **4S**.
 
-| | Wartość | Skąd |
+| | Wymaganie | AT2312 KV1150, APC 8×6, 4S (tabela T-Motora) |
 |---|---|---|
-| ciąg statyczny na silnik | **≥ 1,15 kgf** na 3S ze śmigłem 8×4–8×4,5 | 1,6 × ok. 1,45 kg (z cięższymi silnikami) / 2 |
-| prąd przy pełnym gazie | **≤ 30 A** na silnik | ESC 35 A z zapasem; razem ok. 56 A, poniżej 60 A ciągłych czujnika prądu FC |
-| moc | ≥ 300 W | teoria pędu dla śmigła 8" (sprawność śmigła ok. 0,6, napędu ok. 0,78) |
-| KV | ok. 1500–1700 | ok. 14 000 obr/min pod obciążeniem na 3S |
+| ciąg statyczny na silnik | **≥ 1,2 kgf** (1,6 × ok. 1,52 kg / 2) | **1222 g** przy 100 % (14,5 V) |
+| prąd przy pełnym gazie | **≤ 30 A** na silnik (ESC 35 A, czujnik FC 60 A ciągłe) | 22,4 A |
+| moc | ≥ 300 W (teoria pędu, sprawność śmigła ok. 0,6, napędu ok. 0,78) | 326 W (sprawność łączna wg tabeli 0,45) |
+| masa | jak A2212 | 60 g z przewodami |
 
-Sprawdzaj w tabeli testów producenta dla śmigła 8" na 3S. Prąd w zawisie ok. 27 A łącznie: pakiet 2200 mAh to ok. 4 minuty
-samego zawisu (przejścia trwają sekundy, lot poziomy bierze ok. 7 A). Symulacja (`sim/airframe.json`) liczy z tym wymaganiem.
+Do tego pakiet 4S 2200 mAh o niskim oporze (60–75C), ok. +70 g względem 3S, i para śmigieł przeciwbieżnych 8×6
+(np. APC 8×6E / 8×6EP). Alternatywa: SunnySky X2216 KV1100 (69 g, 1200 g przy 28 A na 4S z 8×6, bliżej limitu prądu).
+Przed zakupem sprawdź rozstaw otworów mocowania i wał (AT2312: 4 mm).
+
+**Ciąg do ciężaru przy pełnym gazie** (oba silniki z jednego pakietu, opór pakietu z przewodami 40 mΩ, ciąg i prąd
+skalowane z kwadratem napięcia; masy szacowane z pakietem 4S: pianka ok. 1,34 kg, aero ok. 1,52 kg):
+
+| Pakiet (V/celę spoczynkowo) | Napięcie pod obciążeniem | Ciąg na silnik | Pianka | Aero |
+|---|---|---|---|---|
+| 4,20 | 14,9 V | ok. 1290 g | 1,92 | 1,69 |
+| 4,00 | 14,3 V | ok. 1180 g | 1,76 | 1,55 |
+| 3,85 | 13,8 V | ok. 1100 g | 1,64 | 1,45 |
+| 3,60 | 13,0 V | ok. 970 g | 1,45 | 1,28 |
+
+Minimum do zawisu ok. 1,3; ok. 1,6 wynika z ArduPilota: wyuczony gaz zawisu jest obcięty do 0,6875
+(`AP_MOTORS_THST_HOVER_MAX`, czyli 1,45), a `Q_M_SPIN_MAX` 0,95 daje ok. 92 % pełnego ciągu (1,45 / 0,92 ≈ 1,58 z pomiaru
+`motortest both 100`). Pianka mieści się w tym przez ok. 3/4 pakietu. **Aero tylko na początku pakietu**: start pionowy
+przy ≥ 4,0 V/celę, wczesne przejście do lotu poziomego, lądowanie pionowe przed ok. 3,8 V/celę spoczynkowo.
+
+Zawis: pianka ok. 55–60 % gazu (ok. 9 A na silnik), aero ok. 65 % (ok. 10,5 A na silnik); pakiet 2200 mAh to ok. 5 min
+samego zawisu aero. Po montażu zmierz ciąg na wadze (`motortest both 100 --time 5`: podaje spadek napięcia i opór
+pakietu) i zważ aero. Przy przejściu na 4S zmień progi baterii w pliku płatowca (komentarz w `params/airframes/*.param`).
+Symulacja (`sim/airframe.json`) liczy z 1,15 kgf na 3S przy 1,45 kg: ten sam ciąg do ciężaru co nowe silniki na 4S.
 
 ## Sensory na płytce FC
 

@@ -22,3 +22,8 @@ LOG_BACKEND_TYPE,1
 AHRS_ORIENTATION,0
 # the model's propellers turn as in docs/wiring.md (left counter-clockwise seen from behind): hover yaw sign +1
 Q_TAILSIT_DTYAW,1
+
+# Battery thresholds (per airframe on the real vehicles): the simulated pack is 3S (sim/airframe.json)
+BATT_LOW_VOLT,10.5
+BATT_CRT_VOLT,9.9
+BATT_ARM_VOLT,11.4

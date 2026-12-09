@@ -76,10 +76,7 @@ BATT_CURR_PIN,11
 BATT_VOLT_MULT,11
 BATT_AMP_PERVLT,31.7
 BATT_LOW_TIMER,10
-# 3S LiPo: low 3.5 V/cell, critical 3.3 V/cell, arm >= 3.8 V/cell
-BATT_LOW_VOLT,10.5
-BATT_CRT_VOLT,9.9
-BATT_ARM_VOLT,11.4
+# BATT_LOW_VOLT / BATT_CRT_VOLT / BATT_ARM_VOLT depend on the pack's cell count: per airframe (params/airframes/)
 # Sag-compensated voltage for the low/critical failsafe. With raw voltage a half-charged pack falsely triggers
 # "battery low" in a full-throttle climb, and once the pilot leaves that RTL a really empty pack is not reported
 # again (SITL). With the motors the tailsitter needs, full throttle draws ~53 A and sags a half pack to ~9.8 V.

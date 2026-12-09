@@ -28,6 +28,8 @@ MOTORS = {
               "55 mOhm like other 2807/2808 1300KV"),
     "x2216": ("SunnySky X2216 KV1100, APC 8x6", 4, 1.200, 28.0, 14.8, 0.054, 69,
               "SunnySky table, 14.8 V block; Rm 54 mOhm"),
+    "at2317-1250": ("T-Motor AT2317 Long Shaft KV1250, APC 8x6", 4, 1.451, 30.61, 14.49, 0.052, 79,
+                    "T-Motor bench table, 100 % row on 4S; Rm 52 mOhm; 78 C after 3 min at 100 %"),
     "at2317-3s": ("T-Motor AT2317 Long Shaft KV1400, APC 8x6", 3, 1.172, 28.34, 10.76, 0.035, 80,
                   "T-Motor bench table, 100 % row on 3S; Rm 35 mOhm; 93 C after 3 min at 100 %"),
     "at2317-4s": ("T-Motor AT2317 Long Shaft KV1400, APC 8x6", 4, 1.703, 44.70, 14.68, 0.035, 80,

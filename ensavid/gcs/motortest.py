@@ -43,6 +43,48 @@ def verdict(tested, other, expected, pwm_min, servo_min):
     return False, "unexpected outputs: tested %s, other %s, expected %d / %d" % (tested, other, expected, pwm_min)
 
 
+def battery_sample(v):
+    """(volts, amps or None) from the latest SYS_STATUS, or None."""
+    status = v.latest.get("SYS_STATUS")
+    if status is None or status.voltage_battery < 0:
+        return None
+    amps = status.current_battery / 100.0 if status.current_battery >= 0 else None
+    return status.voltage_battery / 1000.0, amps
+
+
+def battery_summary(rest, samples):
+    """Lines on the pack sag during the test: rest (V, A) before it, samples [(V, A)] while it ran."""
+    if rest is None or not samples:
+        return []
+    v_min = min(s[0] for s in samples)
+    amps = [s[1] for s in samples if s[1] is not None]
+    line = "battery: %.2f V at rest, %.2f V minimum under load" % (rest[0], v_min)
+    if amps:
+        i_max = max(amps)
+        line += ", %.1f A maximum" % i_max
+        rest_a = rest[1] or 0.0
+        if i_max - rest_a > 2.0 and rest[0] > v_min:
+            line += ", sag %.2f V: pack and wiring about %.0f mOhm" % (
+                rest[0] - v_min, 1000.0 * (rest[0] - v_min) / (i_max - rest_a))
+    return [line]
+
+
+def _watch(v, seconds, outputs):
+    """Peak PWM per output and battery samples while the test runs."""
+    peak = {n: 0 for n in outputs}
+    samples = []
+    end = time.time() + seconds
+    while time.time() < end:
+        msg = v.wait_for("SERVO_OUTPUT_RAW", 1.0)
+        if msg is not None:
+            for n in outputs:
+                peak[n] = max(peak[n], getattr(msg, "servo%d_raw" % n))
+        sample = battery_sample(v)
+        if sample is not None and time.time() < end:
+            samples.append(sample)
+    return peak, samples
+
+
 def run(v, motor, percent, seconds):
     """Returns (ok, lines)."""
     names = ["SERVO%d_FUNCTION" % n for n in range(1, MAX_OUTPUT + 1)] + ["Q_M_PWM_MIN", "Q_M_PWM_MAX", "Q_ENABLE"]
@@ -72,22 +114,15 @@ def run(v, motor, percent, seconds):
     if status is not None and 0 <= status.voltage_battery < BATTERY_MIN_MV:
         warnings.append("WARNING: battery %.2f V, is it connected? On USB alone the ESCs have no power and the motors "
                         "cannot turn, whatever the outputs show" % (status.voltage_battery / 1000.0))
+    rest = battery_sample(v)
     v.statustext.clear()
     result = v.command(mavutil.mavlink.MAV_CMD_DO_MOTOR_TEST, SEQ[motor],
                        mavutil.mavlink.MOTOR_TEST_THROTTLE_PERCENT, percent, seconds, 0, 0)
     if result != mavutil.mavlink.MAV_RESULT_ACCEPTED:
         return False, ["motor test refused (result %s) %s" % (result, " / ".join(v.statustext[-3:]))]
 
-    peak = {}
-    end = time.time() + seconds
-    while time.time() < end:
-        msg = v.wait_for("SERVO_OUTPUT_RAW", 1.0)
-        if msg is None:
-            continue
-        for n in (out, other):
-            if n is not None:
-                value = getattr(msg, "servo%d_raw" % n)
-                peak[n] = max(peak.get(n, 0), value)
+    peak, samples = _watch(v, seconds, [n for n in (out, other) if n is not None])
+    peak = {n: p or None for n, p in peak.items()}
     v.pump(1.0)
     ok, text = verdict(peak.get(out), peak.get(other) if other else None, expected, pwm_min, servo_min)
     lines = ["%s motor = output %d: peak %s us (test PWM %d)" % (motor, out, peak.get(out), expected)]
@@ -95,7 +130,7 @@ def run(v, motor, percent, seconds):
         lines.append("%s motor = output %d: peak %s us (minimum %d)" % (other_motor, other, peak.get(other), pwm_min))
     lines += ["texts: %s" % " / ".join(v.statustext[-4:])] if v.statustext else []
     lines.append(text)
-    return ok, warnings + lines
+    return ok, warnings + lines + battery_summary(rest, samples)
 
 
 def _run_both(v, params, percent, seconds):
@@ -112,18 +147,14 @@ def _run_both(v, params, percent, seconds):
     status = v.latest.get("SYS_STATUS")
     if status is not None and 0 <= status.voltage_battery < BATTERY_MIN_MV:
         warnings.append("WARNING: battery %.2f V, is it connected?" % (status.voltage_battery / 1000.0))
+    rest = battery_sample(v)
     v.statustext.clear()
     result = v.command(mavutil.mavlink.MAV_CMD_DO_MOTOR_TEST, SEQ["both"],
                        mavutil.mavlink.MOTOR_TEST_THROTTLE_PERCENT, percent, seconds, 0, 0)
     if result != mavutil.mavlink.MAV_RESULT_ACCEPTED:
         return False, warnings + ["motor test refused (result %s) %s" % (result, " / ".join(v.statustext[-3:]))]
-    peak = {m: 0 for m in outs}
-    end = time.time() + seconds
-    while time.time() < end:
-        msg = v.wait_for("SERVO_OUTPUT_RAW", 1.0)
-        if msg is not None:
-            for m, n in outs.items():
-                peak[m] = max(peak[m], getattr(msg, "servo%d_raw" % n))
+    by_output, samples = _watch(v, seconds, list(outs.values()))
+    peak = {m: by_output[n] for m, n in outs.items()}
     v.pump(1.0)
     lines = ["%s motor = output %d: peak %d us (test PWM %d)" % (m, outs[m], peak[m], expected) for m in ("left", "right")]
     ok = all(abs(peak[m] - expected) <= TOLERANCE for m in outs)
@@ -134,4 +165,4 @@ def _run_both(v, params, percent, seconds):
                      "build), or the test was refused")
     else:
         lines.append("unexpected outputs")
-    return ok, warnings + lines
+    return ok, warnings + lines + battery_summary(rest, samples)

@@ -32,3 +32,20 @@ def test_verdict_no_telemetry():
 def test_verdict_other_motor_moving_is_not_ok():
     ok, text = MT.verdict(1150, 1150, 1150, 1000, 1100)
     assert not ok and "unexpected" in text
+
+
+def test_battery_summary_estimates_pack_resistance():
+    lines = MT.battery_summary((12.4, 0.3), [(11.9, 10.0), (11.2, 30.3), (11.3, 29.0)])
+    assert len(lines) == 1
+    assert "12.40 V at rest" in lines[0] and "11.20 V minimum" in lines[0] and "30.3 A" in lines[0]
+    assert "40 mOhm" in lines[0]
+
+
+def test_battery_summary_without_current_sensor():
+    lines = MT.battery_summary((12.4, None), [(11.5, None)])
+    assert lines == ["battery: 12.40 V at rest, 11.50 V minimum under load"]
+
+
+def test_battery_summary_no_data():
+    assert MT.battery_summary(None, [(11.5, 10.0)]) == []
+    assert MT.battery_summary((12.4, 0.0), []) == []

@@ -10,42 +10,61 @@
 | 2× A2212 1400KV | silniki (do wymiany) | po jednym na stronę, ciągnące: wały i ciąg skierowane do przodu. **Za słabe do pionowego startu**: katalogowo ok. 0,7 kgf na 3S ze śmigłem 8"; pianka (1,25 kg) nie oderwała się przez 40 s `motortest both 100`, czyli realnie poniżej ok. 0,62 kgf na silnik. Następcy w sekcji niżej |
 | 2× DIYmore DM 8120MG (20 kg, 270° na 500–2500 µs, cyfrowe) | serwa ogona | wyjście 5 (oś pitch) i 6 (oś yaw), napęd gimbala bezpośrednio. Zakres pracy `SERVOn_TRIM` ±149 µs = ±20° (na tym strojono regulatory), **twardy limit ±25° (±185 µs) w firmware** (łatka `0005`) |
 
-## Silniki do pionowego startu: 2× T-Motor AT2312 Long Shaft KV1150 na 4S
+## Silniki do pionowego startu: 4S
 
 Zmienić można tylko silniki i pakiet: śmigła zostają 8" (od osi silnika do burty kadłuba jest 112 mm), ESC Jupiter 35 A
-(3–6S). Na 3S w klasie ok. 60 g ze śmigłem 8" nie da się uzyskać wymaganego ciągu przy ≤ 30 A (AT2312 KV1400: 1,05 kgf
-przy 23 A); na 6S prąd silników 2807 przekracza możliwości ESC 35 A. Wybór: **4S**.
+(3–6S, ≤ 30 A na silnik z zapasem), czujnik prądu FC 60 A ciągłe. Na 3S w klasie ok. 60 g ze śmigłem 8" nie ma
+wymaganego ciągu przy ≤ 30 A (AT2312 KV1400: 1,05 kgf przy 23 A), na 6S silniki 2807/2808 z 8" biorą 45–75 A. Wybór: **4S**,
+pakiet 2200 mAh o niskim oporze (60–75C), ok. +70 g względem 3S.
 
-| | Wymaganie | AT2312 KV1150, APC 8×6, 4S (tabela T-Motora) |
-|---|---|---|
-| ciąg statyczny na silnik | **≥ 1,2 kgf** (1,6 × ok. 1,52 kg / 2) | **1222 g** przy 100 % (14,5 V) |
-| prąd przy pełnym gazie | **≤ 30 A** na silnik (ESC 35 A, czujnik FC 60 A ciągłe) | 22,4 A |
-| moc | ≥ 300 W (teoria pędu, sprawność śmigła ok. 0,6, napędu ok. 0,78) | 326 W (sprawność łączna wg tabeli 0,45) |
-| masa | jak A2212 | 60 g z przewodami |
+### Jak liczony jest ciąg (`tools/thrust.py`)
 
-Do tego pakiet 4S 2200 mAh o niskim oporze (60–75C), ok. +70 g względem 3S, i para śmigieł przeciwbieżnych 8×6
-(np. APC 8×6E / 8×6EP). Alternatywa: SunnySky X2216 KV1100 (69 g, 1200 g przy 28 A na 4S z 8×6, bliżej limitu prądu).
-Przed zakupem sprawdź rozstaw otworów mocowania i wał (AT2312: 4 mm).
+1. Punkt z tabeli producenta przy 100 % gazu na 4S: ciąg T₀, prąd z pakietu I₀, napięcie V₀. Dla silników FPV (tabele
+   na 6S) wiersz z ok. 14,9 V na silniku (wypełnienie × napięcie, ok. 60 % na 6S), prąd = moc / 14,9 V.
+2. Ciąg i prąd rosną z kwadratem napięcia na silniku (śmigło: T ~ n², P ~ n³; silnik: n ~ V):
+   T = T₀·(V/V₀)², I = I₀·(V/V₀)².
+3. Oba silniki ciągną z jednego pakietu przez opór R (pakiet z przewodami, 40 mΩ):
+   V = V_spocz − 2·R·I₀·(V/V₀)², rozwiązane jako równanie kwadratowe.
+4. **Straty zabudowy ×0,90**: tabela producenta zawiera sprawność śmigła, silnika i ESC, ale nie to, czego na hamowni nie
+   ma: strumień zaśmigłowy opływa skrzydło i gondolę (−3…6 %), inny ESC (±2–3 %), gęstość powietrza (±3–5 %,
+   producenci mierzą zwykle w 25 °C), nagrzany silnik (−1…3 %), rozrzut śmigieł (±3–5 %).
+5. Wymóg autopilota: wyuczony gaz zawisu jest obcięty do 0,6875 (`AP_MOTORS_THST_HOVER_MAX`), a `Q_M_SPIN_MAX` 0,95
+   przy `Q_M_THST_EXPO` 0,65 daje 91,9 % pełnego ciągu, więc ciąg do ciężaru przy 100 % gazu ≥ 1/(0,6875·0,919) =
+   **1,58**. Absolutne minimum do oderwania z odrobiną sterowania to ok. 1,3.
 
-**Ciąg do ciężaru przy pełnym gazie** (oba silniki z jednego pakietu, opór pakietu z przewodami 40 mΩ, ciąg i prąd
-skalowane z kwadratem napięcia; masy szacowane z pakietem 4S: pianka ok. 1,34 kg, aero ok. 1,52 kg):
+Przykład (AT2312, połowa pakietu, 3,85 V/celę = 15,4 V): V = 13,78 V, T = 1222·(13,78/14,53)²·0,90 = 990 g, aero 1,52 kg:
+2·0,990/1,52 = 1,30.
 
-| Pakiet (V/celę spoczynkowo) | Napięcie pod obciążeniem | Ciąg na silnik | Pianka | Aero |
-|---|---|---|---|---|
-| 4,20 | 14,9 V | ok. 1290 g | 1,92 | 1,69 |
-| 4,00 | 14,3 V | ok. 1180 g | 1,76 | 1,55 |
-| 3,85 | 13,8 V | ok. 1100 g | 1,64 | 1,45 |
-| 3,60 | 13,0 V | ok. 970 g | 1,45 | 1,28 |
+### Kandydaci (zabudowany ciąg, oba silniki na 100 %, pakiet 40 mΩ)
 
-Minimum do zawisu ok. 1,3; ok. 1,6 wynika z ArduPilota: wyuczony gaz zawisu jest obcięty do 0,6875
-(`AP_MOTORS_THST_HOVER_MAX`, czyli 1,45), a `Q_M_SPIN_MAX` 0,95 daje ok. 92 % pełnego ciągu (1,45 / 0,92 ≈ 1,58 z pomiaru
-`motortest both 100`). Pianka mieści się w tym przez ok. 3/4 pakietu. **Aero tylko na początku pakietu**: start pionowy
-przy ≥ 4,0 V/celę, wczesne przejście do lotu poziomego, lądowanie pionowe przed ok. 3,8 V/celę spoczynkowo.
+Masy z pakietem 4S szacowane: pianka ok. 1,34 kg (1,25 kg zważone z A2212 i 3S), aero ok. 1,52 kg (model 1,45 kg + pakiet).
+Ciąg do ciężaru pełny / połowa / koniec pakietu (4,20 / 3,85 / 3,60 V na celę spoczynkowo):
 
-Zawis: pianka ok. 55–60 % gazu (ok. 9 A na silnik), aero ok. 65 % (ok. 10,5 A na silnik); pakiet 2200 mAh to ok. 5 min
-samego zawisu aero. Po montażu zmierz ciąg na wadze (`motortest both 100 --time 5`: podaje spadek napięcia i opór
-pakietu) i zważ aero. Przy przejściu na 4S zmień progi baterii w pliku płatowca (komentarz w `params/airframes/*.param`).
-Symulacja (`sim/airframe.json`) liczy z 1,15 kgf na 3S przy 1,45 kg: ten sam ciąg do ciężaru co nowe silniki na 4S.
+| Silnik, śmigło | Masa | Ciąg/silnik, prąd (pełny pakiet) | Pianka | Aero | Zawis | Źródło danych |
+|---|---|---|---|---|---|---|
+| A2212 1400KV, 8×4, **3S** (obecne) | ok. 50 g | 658 g, 15,7 A | 1,05 / 0,90 / 0,79 | 0,91 / 0,77 / 0,68 | — | katalog; pianka nie oderwała się przez 40 s `motortest both 100` |
+| T-Motor AT2312 KV1150, APC 8×6 | 60 g | 1158 g, 23,6 A | 1,73 / 1,48 / 1,31 | 1,52 / 1,30 / 1,15 | ok. 4,9 g/W | tabela T-Motora, 100 % na 4S |
+| iFlight XING2 2809 1250KV, HQ 8×4×3 | 61 g | 1251 g, 24,7 A | 1,87 / 1,60 / 1,41 | 1,65 / 1,41 / 1,25 | ok. 4,5 g/W | tabela iFlight 6S, interpolowana |
+| T-Motor Velox V2808 1300KV, Gemfan 8040-3 | 61 g | 1300 g, 30,4 A | 1,94 / 1,67 / 1,48 | 1,71 / 1,47 / 1,30 | ok. 3,7 g/W | tabela T-Motora 6S, wiersz 60 % |
+| SunnySky X2216 KV1100, APC 8×6 | 69 g | 1053 g, 27,3 A | 1,57 / 1,35 / 1,19 | 1,39 / 1,19 / 1,05 | — | tabela SunnySky, 14,8 V |
+
+- **Pianka** spełnia 1,58 z każdym z trzech pierwszych do ok. połowy pakietu.
+- **Aero** spełnia 1,58 tylko na pełnym pakiecie, z XING2 albo V2808. Zasady: start pionowy na pakiecie ≥ 4,0 V/celę, wczesne
+  przejście do lotu poziomego, lądowanie pionowe przed ok. 3,8 V/celę spoczynkowo. Zapas poprawiają `Q_M_SPIN_MAX` 1,0
+  przy DShot (wymóg spada do 1,45) i lżejszy płatowiec (każde 100 g to ok. 0,1 ciągu do ciężaru).
+- **V2808**: ok. 30 A na silnik przy pełnym gazie (granica ESC 35 A z zapasem, razem 60 A = limit ciągły czujnika FC);
+  śmigło trójłopatowe skraca zawis o ok. 25 % względem AT2312. **XING2** to kompromis ciąg/prąd. **AT2312** najdłuższy zawis,
+  najmniejszy zapas.
+- Silniki FPV (XING2, V2808) mają zwykle mocowanie 16×16 mm M3 i wał M5 (śmigła z otworem 5 mm, pary CW/CCW), AT2312 wał
+  4 mm: sprawdź pasowanie do mocowań na skrzydle przed zakupem.
+
+Zawis aero z AT2312: ok. 65 % gazu, ok. 10,5 A na silnik; pakiet 2200 mAh to ok. 5 min samego zawisu.
+
+**Po montażu zmierz, zamiast szacować**: samolot stoi na ogonie na wadze (śmigła do góry, dociążony i przypięty),
+`motortest both 100 --time 5` poda napięcie pod obciążeniem, prąd i opór pakietu. Ciąg z wagi podzielony przez ciąg z tabeli
+przy tym napięciu to prawdziwy współczynnik zabudowy; wpisz go i opór do `tools/thrust.py --install … --mohm …` (oraz
+zważoną masę `--mass`). Przy przejściu na 4S zmień progi baterii w pliku płatowca (komentarz w `params/airframes/*.param`).
+Symulacja (`sim/airframe.json`) liczy z 1,15 kgf na 3S przy 1,45 kg, bez strat zabudowy.
 
 ## Sensory na płytce FC
 

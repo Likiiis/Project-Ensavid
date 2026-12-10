@@ -25,9 +25,9 @@ Q_TAILSIT_DTYAW,1
 # compass (QMC5883L 0x0D, pitot 0x28). On bus 0 it reported "MS4525[0]: no sensor found". Needs a reboot.
 ARSPD_BUS,1
 
-# No SD card: with the file backend and no card ArduPilot refuses to arm ("PreArm: Logging failed"); no backend means
-# no logging check, and no DataFlash log after a flight. With a FAT32 microSD set this to 1.
-LOG_BACKEND_TYPE,0
+# microSD card (FAT32) in the FC: logs to APM/LOGS/*.BIN. Check it with `ensavid sdcard`. Without a card ArduPilot
+# refuses to arm ("PreArm: Logging failed" / "No SD card"): then set 0 (no logging, no log after a flight).
+LOG_BACKEND_TYPE,1
 
 # Battery thresholds for the pack this airframe flies: low 3.5 V/cell, critical 3.3 V/cell, arm >= 3.8 V/cell.
 # 3S now (A2212 motors). With the new 4S motors (docs/hardware.md) set

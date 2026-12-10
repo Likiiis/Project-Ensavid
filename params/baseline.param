@@ -125,6 +125,8 @@ EK3_SRC1_YAW,1
 
 # --- Conservative first-flight limits
 ROLL_LIMIT_DEG,30
+# FBWA full back stick = this pitch attitude (firmware default; params/bench/plane-only.param lowers it)
+PTCH_LIM_MAX_DEG,20
 RTL_ALTITUDE,60
 
 # --- Starting values for this airframe (SITL on the CAD model, 1.45 kg assumed; see docs/simulation.md)

@@ -347,6 +347,17 @@ class Aircraft:
         self.soc = max(0.0, self.soc - self.current * h / 3600.0 / (af.battery["capacity_mah"] / 1000.0))
         self.voltage = self._ocv() - self.current * af.battery["internal_resistance_ohm"]
 
+    def throw(self, speed, pitch, height):
+        """Hand launch: let go at height m above the ground, speed m/s along the heading, nose pitch rad up."""
+        yaw = vec.q_to_euler(self.q)[2]
+        self.hand_tilt, self._held = None, None
+        self.q = vec.q_from_euler(0.0, pitch, yaw)
+        self.omega = (0.0, 0.0, 0.0)
+        self.pos = (self.pos[0], self.pos[1], -height)
+        self.vel = (speed * math.cos(pitch) * math.cos(yaw), speed * math.cos(pitch) * math.sin(yaw),
+                    -speed * math.sin(pitch))
+        self.on_ground = False
+
     def _hand_hold(self, h):
         """Someone holds the airframe and tilts it by hand on the bench (wheels or standing on the tail)."""
         # rotate smoothly with matching body rates, so the gyros (and the EKF) see the motion; the hand

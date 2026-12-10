@@ -62,8 +62,54 @@ Większość punktów poniżej przeprowadzi i sprawdzi `ensavid --link usb groun
 - [ ] Ustaw `RTL_ALTITUDE` pod miejsce lotów (baseline: 60 m nad home) i ewentualnie fence
 
 
+### Test lotu poziomego z rzutu (pianka z A2212, bez VTOL)
 
-## 5. KALIBRACJA PO LOCIE
+Pianka z A2212 nie zawiśnie (`docs/hardware.md`), ale do lotu poziomego ciągu ma dosyć. Warstwa
+`params/bench/plane-only.param` wyłącza wszystko, co przy rzucie przełączyłoby na silniki pionowe:
+
+```
+python -m ensavid.gcs.cli --link usb --airframe pianka params push --profile pilot --extra params/bench/plane-only.param
+```
+
+Potem restart FC. Powrót do tailsittera: ten sam `params push` bez `--extra`, restart.
+
+| Zmiana | Po co |
+|---|---|
+| `Q_ASSIST_SPEED -1` | rzut przy ok. 10–12 m/s jest poniżej 13 m/s: wspomaganie oddałoby samolot regulatorowi zawisu |
+| `Q_RTL_MODE 0` | RTL (przełącznik w górze, failsafe RC i baterii) krąży nad startem jako samolot, bez lądowania pionowego |
+| `Q_OPTIONS 32` | uzbrojenie w FBWA (bez bitu 18) |
+| przełącznik trybów: dół i środek FBWA, góra RTL, start w FBWA | bez MANUAL: przy drążkach AETR i braku lotek drążek przechylenia działa tylko przez regulator (`KFF_RDDRMIX`) |
+| `PTCH_LIM_MAX_DEG 12` | drążek pitch do końca = 12° pochylenia |
+| `AIRSPEED_MIN 15`, `AIRSPEED_CRUISE 16`, `TRIM_THROTTLE 68` | przelotowa, przy której zostaje zapas gazu |
+| `ROLL_LIMIT_DEG 20`, `RTL_ALTITUDE 40` | łagodniejsze zakręty, mniejsza wysokość RTL |
+
+**Osiągi z modelu** (`python -m ensavid.sim.aero`, geometria z CAD, masa 1,25 kg, ciąg 2 × 4,6–5,5 N, czyli poniżej tego,
+co nie uniosło pianki): przeciągnięcie 12,2 m/s, obciążenie skrzydła 77 g/dm² (ciężko jak na rzut z ręki). Na pełnym
+gazie wznoszenie 2,5–3,4 m/s przy 15 m/s, czyli tor 10–13°. FBWA trzyma **kąt pochylenia**, nie kąt wznoszenia:
+pochylenie = tor + kąt natarcia (ok. 4,5° przy 15 m/s). Pochylenie 15° ustala się przy ok. 14,5–15,5 m/s, tuż nad
+przeciągnięciem, dlatego limit 12°. Wznoszenie po torze 15° jest dla tego napędu niedostępne.
+
+**SITL** (`pytest -m sitl -k plane_only`): rzut 12 m/s z 2 m, 10° w górę, pełny gaz, drążek neutralnie 6 s, potem drążek
+do końca: 47 m w 20 s przy 12° pochylenia i najmniej 13,6 m/s. Rzut 10 m/s z 1,8 m: samolot dotknął ziemi przed
+nabraniem prędkości. Przy pierwszej wersji (zakręt RTL 30° na 100 % gazu) przechylenie narosło do 65° i samolot
+wpadł w spiralę: bez lotek przechylenie robi ster kierunku i różnica ciągu, a przy pełnym gazie szybszy silnik nie ma
+zapasu. Z ustawieniami powyżej RTL trzyma przechylenie do ok. 25° i wysokość. Model to geometria z CAD (aero), nie
+zmierzona pianka.
+
+Procedura:
+
+- [ ] Środek ciężkości jak w planie płatowca. Wszystkie kontrole z tej sekcji przeszły (`groundtest`, kierunki sterów w FBWA:
+      przechyl samolot w prawo → ogon ma kontrować; pochyl nosem w dół → ster wysokości w górę)
+- [ ] `motortest both 100 --time 5` ze śmigłami, samolot przytrzymany: oba silniki równo, bez „dławienia”
+- [ ] Karta microSD i `LOG_BACKEND_TYPE 1` (w pliku płatowca), żeby po locie był log
+- [ ] Pakiet naładowany. Włącz zasilanie i uzbrajaj, **leżąc poziomo** na płasko. Po obróceniu z pozycji stojącej o 90°
+      uzbrojenie odmawia przez ok. pół minuty („DCM Roll/Pitch inconsistent”)
+- [ ] Tryb FBWA, uzbrojenie, pełny gaz w ręce, rzut **mocny** (ok. 12 m/s), skrzydła poziomo, nos ok. 10° w górę, pod wiatr.
+      Drążek pitch neutralnie przez pierwsze 3–5 s: samolot ma nabrać prędkości, dopiero potem drążek do siebie
+      (do końca = 12°)
+- [ ] Na pełnym gazie bez zakrętów. Skręcaj dopiero po zmniejszeniu gazu do ok. 70 % (lot poziomy przy ok. 16 m/s)
+- [ ] Lądowanie: FBWA, gaz zero, pod wiatr, na brzuch; albo RTL (góra przełącznika) i krążenie nad startem
+
 - `AIRSPEED_MIN` / `AIRSPEED_CRUISE` / `AIRSPEED_MAX`, `TRIM_THROTTLE`, `THR_MAX`
 - trymy: `AHRS_TRIM_X`, `AHRS_TRIM_Y`, `SERVOn_TRIM`; `STAB_PITCH_DOWN`
 - PID-y: baseline ma tylko wartości startowe przechyłu z symulacji (`RLL_RATE_*`, `docs/simulation.md`), domyślne są dla tego płatowca

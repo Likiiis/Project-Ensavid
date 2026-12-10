@@ -32,6 +32,10 @@ def sitl(request):
     env = dict(os.environ)
     if profile.endswith("-vtol"):                    # the tailsitter: params/tailsitter.param, standing on the tail
         profile, env["VTOL"] = profile[:-len("-vtol")], "1"
+    if profile.endswith("-plane"):                   # the pianka with the A2212 motors, plane-only bench layer
+        profile, env["VTOL"] = profile[:-len("-plane")], "1"
+        env["SIM_DEFAULTS"] = os.path.join(ROOT, "params", "bench", "plane-only.param")
+        env["SIM_AIR"] = "--airframe " + pianka_a2212_airframe()
     log = open(os.path.join(ROOT, ".cache", "sitl-test-%s.log" % request.param), "w")
     proc = subprocess.Popen([os.path.join(ROOT, "sim", "run_sitl.sh"), profile], stdout=log,
                             stderr=subprocess.STDOUT, start_new_session=True, env=env)
@@ -40,6 +44,20 @@ def sitl(request):
     os.killpg(proc.pid, signal.SIGKILL)   # SITL ignores SIGTERM
     proc.wait()
     log.close()
+
+
+def pianka_a2212_airframe():
+    """sim/airframe.json as the pianka flies now: 1.25 kg, A2212 on 8x4 at the weak end of what failed to hover."""
+    with open(os.path.join(ROOT, "sim", "airframe.json")) as f:
+        af = json.load(f)
+    af["mass_kg"] = 1.25
+    for m in af["motors"]:
+        m["thrust_max_n"], m["current_max_a"] = 4.6, 15.0
+    af["prop_pitch_speed_ms"] = 24.0
+    path = os.path.join(ROOT, ".cache", "airframe-pianka-a2212.json")
+    with open(path, "w") as f:
+        json.dump(af, f)
+    return path
 
 
 def rc_backend(**channels):
@@ -324,6 +342,63 @@ class ScriptedTailsitterPilot(ScriptedPilot):
     ACTIONS = dict(ScriptedPilot.ACTIONS,
                    roll_right=dict(rc_1=1900), yaw_right=dict(rc_4=1900),
                    level=dict(tilt=[0, 0]), stand=dict(tilt=[0, 90]))
+
+
+@pytest.mark.parametrize("sitl", ["pilot-plane"], indirect=True)
+def test_plane_only_hand_launch_climb_and_rtl(sitl):
+    """params/bench/plane-only.param on the pianka with the A2212: arm in FBWA, throw, climb on full back stick
+    (PTCH_LIM_MAX_DEG 12) above the stall, RTL as a plane, never a VTOL mode."""
+    v = Vehicle("sitl", timeout=60)
+    assert wait_until(v, lambda: ekf_ready(v), 90), "EKF/pre-arm never became ready"
+    assert v.mode == "FBWA", v.mode
+    rc_backend(tilt=[0, 0])                                 # picked up and held level for the throw
+    # after the 90 deg turn from standing the DCM backup AHRS needs a while to agree with the EKF ("DCM Roll/Pitch
+    # inconsistent"); toggle the arm switch until it arms (on the field: power up and arm lying level)
+    for _ in range(8):
+        rc_backend(rc_5=1000)
+        v.pump(1)
+        rc_backend(rc_5=2000)                               # arm switch
+        if wait_until(v, lambda: v.armed, 5):
+            break
+    assert v.armed, v.statustext[-5:]
+    rc_backend(rc_3=2000)                                   # full throttle in the hand
+    v.pump(1.5)
+    rc_backend(throw=[12, 10, 2.0], rc_2=1500)              # firm throw: 12 m/s, 10 deg nose up, from 2 m
+    modes, speeds, pitches = set(), [], []
+    end = time.time() + 6                                   # let it accelerate with the stick neutral
+    while time.time() < end:
+        v.pump(0.2)
+        modes.add(v.mode)
+    rc_backend(rc_2=2000)                                   # full back stick: 12 deg of pitch
+    start_alt = rel_alt(v)
+    end = time.time() + 20
+    while time.time() < end:
+        v.pump(0.2)
+        modes.add(v.mode)
+        hud, att = v.latest.get("VFR_HUD"), v.latest.get("ATTITUDE")
+        if hud and att:
+            speeds.append(hud.airspeed)
+            pitches.append(math.degrees(att.pitch))
+    climbed = rel_alt(v) - start_alt
+    print("climbed %.1f m, airspeed %.1f..%.1f, pitch %.1f..%.1f" % (climbed, min(speeds), max(speeds),
+                                                                    min(pitches), max(pitches)))
+    assert modes == {"FBWA"}, modes
+    assert climbed > 25, "climbed only %.1f m in 20 s" % climbed
+    assert min(speeds[len(speeds) // 2:]) > 13.5, "airspeed fell to %.1f m/s (stall 12.2)" % min(speeds)
+    assert max(pitches[len(pitches) // 2:]) < 15, max(pitches)
+
+    rc_backend(rc_2=1500, rc_6=2000)                        # switch high: RTL as a plane
+    assert wait_until(v, lambda: v.mode == "RTL", 5), v.mode
+    track = []
+    for _ in range(40):
+        v.pump(1)
+        hud = v.latest.get("VFR_HUD")
+        track.append((round(rel_alt(v)), round(hud.airspeed, 1) if hud else None, hud.throttle if hud else None,
+                      round(roll_deg(v))))
+    print("RTL (alt, airspeed, throttle, roll):", track)
+    assert v.mode == "RTL" and min(a for a, *_ in track) > 15, track
+    assert not any("Assist" in t or "QRTL" in t or "QLAND" in t for t in v.statustext), v.statustext[-8:]
+    v.close()
 
 
 @pytest.mark.parametrize("sitl", ["pilot-vtol"], indirect=True)

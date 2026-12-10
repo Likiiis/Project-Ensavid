@@ -101,7 +101,7 @@ Procedura:
 - [ ] Środek ciężkości jak w planie płatowca. Wszystkie kontrole z tej sekcji przeszły (`groundtest`, kierunki sterów w FBWA:
       przechyl samolot w prawo → ogon ma kontrować; pochyl nosem w dół → ster wysokości w górę)
 - [ ] `motortest both 100 --time 5` ze śmigłami, samolot przytrzymany: oba silniki równo, bez „dławienia”
-- [ ] Karta microSD i `LOG_BACKEND_TYPE 1` (w pliku płatowca), żeby po locie był log
+- [ ] Karta microSD (FAT32, MBR, jedna partycja) i `LOG_BACKEND_TYPE 1` (w pliku płatowca), żeby po locie był log; sprawdź `ensavid --link usb sdcard`
 - [ ] Pakiet naładowany. Włącz zasilanie i uzbrajaj, **leżąc poziomo** na płasko. Po obróceniu z pozycji stojącej o 90°
       uzbrojenie odmawia przez ok. pół minuty („DCM Roll/Pitch inconsistent”)
 - [ ] Tryb FBWA, uzbrojenie, pełny gaz w ręce, rzut **mocny** (ok. 12 m/s), skrzydła poziomo, nos ok. 10° w górę, pod wiatr.

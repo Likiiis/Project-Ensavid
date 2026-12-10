@@ -344,6 +344,20 @@ class ScriptedTailsitterPilot(ScriptedPilot):
                    level=dict(tilt=[0, 0]), stand=dict(tilt=[0, 90]))
 
 
+@pytest.mark.parametrize("sitl", ["pilot"], indirect=True)
+def test_sdcard_write_test(sitl):
+    """ensavid sdcard on SITL (file logger in .cache/sitl-run/pilot/logs): healthy, a test log written, LOG_DISARMED back."""
+    from ensavid.gcs import sdcard as SD
+    v = Vehicle("sitl", timeout=60)
+    assert wait_until(v, lambda: v.latest.get("SYS_STATUS") is not None, 30)
+    v.pump(5)
+    ok, lines = SD.run(v, say=lambda *_: None)
+    assert ok, lines
+    assert any("write test OK" in line for line in lines), lines
+    assert v.get_param("LOG_DISARMED") == 0
+    v.close()
+
+
 @pytest.mark.parametrize("sitl", ["pilot-plane"], indirect=True)
 def test_plane_only_hand_launch_climb_and_rtl(sitl):
     """params/bench/plane-only.param on the pianka with the A2212: arm in FBWA, throw, climb on full back stick

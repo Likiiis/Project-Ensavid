@@ -13,6 +13,7 @@
     ensavid --link usb servotest                 # bench: tail servos follow the sticks in MANUAL, live outputs
     ensavid --link usb servotrim 5 1650          # tail servo neutral: TRIM and MIN/MAX together
     ensavid --link usb gnss                      # GPS/compass module detected? fix, satellites
+    ensavid --link usb sdcard                    # SD card: logger healthy, test log written (disarmed)
     ensavid --link usb orient                    # board orientation from two poses -> AHRS_ORIENTATION
     ensavid log 00000012.BIN                     # post-flight analysis, no connection needed
 
@@ -36,6 +37,7 @@ from . import mission as M
 from . import orient as OR
 from . import motortest as MT
 from . import preflight as PF
+from . import sdcard as SD
 from . import servotest as ST
 from .link import LinkError, Vehicle
 
@@ -355,6 +357,13 @@ def cmd_gnss(v, args):
     return 0 if ok else 1
 
 
+def cmd_sdcard(v, args):
+    ok, lines = SD.run(v, write=not args.no_write)
+    for line in lines:
+        print(line)
+    return 0 if ok else 1
+
+
 def cmd_orient(v, args):
     ok, lines = OR.run(v)
     for line in lines:
@@ -490,6 +499,9 @@ def build_parser():
     gn = sub.add_parser("gnss", help="is the GPS/compass module detected, fix and satellites")
     gn.add_argument("--time", type=float, default=10.0, help="seconds to watch (default 10)")
     gn.set_defaults(func=cmd_gnss)
+    sd = sub.add_parser("sdcard", help="is the SD card mounted and does a test log get written (disarmed)")
+    sd.add_argument("--no-write", action="store_true", help="only check the logger state and list the logs")
+    sd.set_defaults(func=cmd_sdcard)
 
     orn = sub.add_parser("orient", help="find AHRS_ORIENTATION: airframe level, then standing on its tail")
     orn.set_defaults(func=cmd_orient)

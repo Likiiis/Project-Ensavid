@@ -1,0 +1,12 @@
+# All skippable pre-arm/arm checks OFF (ARMING_SKIPCHK -1). On the user's request, to arm without "PreArm: ..."
+# blocking. The mandatory checks ArduPilot never skips stay (e.g. AHRS consistency, a failed IMU, safety-critical
+# hardware). Arming still needs the arm switch (ARMING_REQUIRE 1 stays).
+#
+#   python -m ensavid.gcs.cli --link usb --airframe pianka params push --profile pilot --extra params/bench/no-prearm.param
+#   (combine: --extra params/bench/plane-only.param --extra params/bench/no-prearm.param)
+# Takes effect at once, no reboot. Back to all checks: the same push without this --extra (baseline ARMING_SKIPCHK 0).
+#
+# Nothing then stops arming with: no GPS fix or home (RTL flies to where it armed, or nowhere), an uncalibrated or
+# disturbed compass (heading drifts, RTL in a wrong direction), a low or missing battery, no RC (failsafe at once),
+# a dead pitot, no SD card. Read the "PreArm:" messages before every flight anyway: `ensavid preflight`.
+ARMING_SKIPCHK,-1

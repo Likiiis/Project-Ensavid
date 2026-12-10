@@ -1,6 +1,9 @@
 # All skippable pre-arm/arm checks OFF (ARMING_SKIPCHK -1). On the user's request, to arm without "PreArm: ..."
-# blocking. The mandatory checks ArduPilot never skips stay (e.g. AHRS consistency, a failed IMU, safety-critical
-# hardware). Arming still needs the arm switch (ARMING_REQUIRE 1 stays).
+# blocking. Only the mandatory checks stay (AP_Arming::mandatory_checks in 4.7.1: RC calibration, serial protocols).
+# Skipped too, in Plane under the INS check: the AHRS health and attitude consistency ("DCM Roll/Pitch inconsistent"),
+# so it arms right after being picked up, before the attitude has settled: arm it lying level and still.
+# The SD card check (Logging: "No SD card", "Logging failed") is skipped as well. Arming still needs the arm switch
+# (ARMING_REQUIRE 1 stays).
 #
 #   python -m ensavid.gcs.cli --link usb --airframe pianka params push --profile pilot --extra params/bench/no-prearm.param
 #   (combine: --extra params/bench/plane-only.param --extra params/bench/no-prearm.param)

@@ -74,9 +74,10 @@ python -m ensavid.gcs.cli --link usb --airframe pianka params push --profile pil
 Potem restart FC. Powrót do tailsittera: ten sam `params push` bez `--extra`, restart.
 
 Bez kontroli przed uzbrojeniem: dodatkowo `--extra params/bench/no-prearm.param` (`ARMING_SKIPCHK -1`, działa od razu).
-Obowiązkowych kontroli ArduPilota to nie wyłącza, a uzbrojenie dalej wymaga przełącznika. Nic wtedy nie zatrzyma
-uzbrojenia bez fixa GPS, z rozjechanym kompasem, słabą baterią albo bez karty SD: przeczytaj komunikaty „PreArm:”
-(`ensavid preflight`) i tak przed każdym lotem.
+Zostają tylko kontrole obowiązkowe (kalibracja RC, protokoły portów szeregowych), a uzbrojenie dalej wymaga
+przełącznika. Pominięte są też zgodność AHRS („DCM Roll/Pitch inconsistent”: uzbrajaj leżąc poziomo i nieruchomo)
+i karta SD („No SD card”, „Logging failed”). Nic wtedy nie zatrzyma uzbrojenia bez fixa GPS, z rozjechanym kompasem,
+słabą baterią albo bez karty SD: przeczytaj komunikaty „PreArm:” (`ensavid preflight`) i tak przed każdym lotem.
 
 | Zmiana | Po co |
 |---|---|

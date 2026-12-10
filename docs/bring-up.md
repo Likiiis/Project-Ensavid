@@ -114,7 +114,7 @@ Procedura:
       Drążek pitch neutralnie przez pierwsze 3–5 s: samolot ma nabrać prędkości, dopiero potem drążek do siebie
       (do końca = 12°)
 - [ ] Na pełnym gazie bez zakrętów. Skręcaj dopiero po zmniejszeniu gazu do ok. 70 % (lot poziomy przy ok. 16 m/s)
-- [ ] Lądowanie: FBWA, gaz zero, pod wiatr, na brzuch; albo RTL (góra przełącznika) i krążenie nad startem
+- [ ] Lądowanie: FBWA, gaz zero, pod wiatr, na brzuch; albo RTL (dół przełącznika CH6) i krążenie nad startem
 
 - `AIRSPEED_MIN` / `AIRSPEED_CRUISE` / `AIRSPEED_MAX`, `TRIM_THROTTLE`, `THR_MAX`
 - trymy: `AHRS_TRIM_X`, `AHRS_TRIM_Y`, `SERVOn_TRIM`; `STAB_PITCH_DOWN`

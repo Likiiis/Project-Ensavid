@@ -61,3 +61,10 @@ def test_usb_on_windows_uses_pyserial(monkeypatch):
     with pytest.raises(link.LinkError, match="bootloader"):
         link.resolve("usb")
     assert link.resolve("COM9") == "COM9"            # an explicit port passes through
+
+
+def test_mode_slot_matches_arduplane_bands():
+    from ensavid.gcs.cli import mode_slot
+    assert [mode_slot(p) for p in (1000, 1230, 1231, 1360, 1361, 1500, 1620, 1621, 1749, 1750, 2000)] == \
+        [1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6]
+    assert mode_slot(None) is None and mode_slot(800) is None and mode_slot(2300) is None

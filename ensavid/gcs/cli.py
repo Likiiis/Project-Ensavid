@@ -13,6 +13,7 @@
     ensavid --link usb servotest                 # bench: tail servos follow the sticks in MANUAL, live outputs
     ensavid --link usb --airframe pianka servotrim 5 1650   # tail servo neutral: TRIM and MIN/MAX, FC + airframe file
     ensavid --link usb gnss                      # GPS/compass module detected? fix, satellites
+    ensavid --link usb modes                     # mode switch: PWM per position, FLTMODE slot, FC mode
     ensavid --link usb sdcard                    # SD card: logger healthy, test log written (disarmed)
     ensavid --link usb orient                    # board orientation from two poses -> AHRS_ORIENTATION
     ensavid log 00000012.BIN                     # post-flight analysis, no connection needed
@@ -25,6 +26,7 @@ import math
 import os
 import re
 import sys
+import time
 
 from pymavlink import mavutil
 
@@ -372,6 +374,51 @@ def cmd_sdcard(v, args):
     return 0 if ok else 1
 
 
+MODE_SLOTS = ((1230, 1), (1360, 2), (1490, 3), (1620, 4), (1749, 5), (2199, 6))   # ArduPlane RC_Channel::read_6pos
+
+
+def mode_slot(pwm):
+    """FLTMODE slot 1..6 ArduPlane reads from the mode channel PWM, None when the signal is out of range."""
+    if pwm is None or pwm <= 900 or pwm >= 2200:
+        return None
+    return next(slot for top, slot in MODE_SLOTS if pwm <= top)
+
+
+def cmd_modes(v, args):
+    """Mode switch check: FLTMODE1..6, live PWM of the mode channel, the slot it falls in and the mode the FC reports."""
+    ch = int(v.get_param("FLTMODE_CH") or 0)
+    names = {num: name for name, num in v.mav.mode_mapping().items()}
+    slots = {n: v.get_param("FLTMODE%d" % n) for n in range(1, 7)}
+    print("FLTMODE_CH %d: " % ch + ", ".join("%d %s" % (n, names.get(int(m), "?") if m is not None else "?")
+                                              for n, m in slots.items()))
+    if not 1 <= ch <= 16:
+        print("FLTMODE_CH is not a channel")
+        return 1
+    print("move the mode switch through all positions (%g s)..." % args.time)
+    v.statustext.clear()
+    seen, end, last = {}, time.time() + args.time, None
+    while time.time() < end:
+        msg = v.wait_for("RC_CHANNELS", 1.0)
+        if msg is None:
+            continue
+        pwm = getattr(msg, "chan%d_raw" % ch)
+        slot = mode_slot(pwm)
+        want = names.get(int(slots[slot])) if slot and slots[slot] is not None else None
+        line = "CH%d %4d us -> FLTMODE%s %-8s FC mode %s" % (ch, pwm, slot or "?", want or "-", v.mode)
+        if line != last:
+            print(line)
+            last = line
+        if slot:
+            seen[slot] = (pwm, want, v.mode)
+    for t in v.statustext[-5:]:
+        print("message: " + t)
+    if not seen:
+        print("no RC_CHANNELS from the FC, or the mode channel is out of range (receiver bound? transmitter on?)")
+        return 1
+    print("positions seen: " + ", ".join("FLTMODE%d (%d us) = %s" % (s, p, w) for s, (p, w, _) in sorted(seen.items())))
+    return 0
+
+
 def cmd_orient(v, args):
     ok, lines = OR.run(v)
     for line in lines:
@@ -507,6 +554,9 @@ def build_parser():
     gn = sub.add_parser("gnss", help="is the GPS/compass module detected, fix and satellites")
     gn.add_argument("--time", type=float, default=10.0, help="seconds to watch (default 10)")
     gn.set_defaults(func=cmd_gnss)
+    md = sub.add_parser("modes", help="mode switch: live PWM, the FLTMODE slot it selects and the FC mode")
+    md.add_argument("--time", type=float, default=20.0, help="seconds (default 20)")
+    md.set_defaults(func=cmd_modes)
     sd = sub.add_parser("sdcard", help="is the SD card mounted and does a test log get written (disarmed)")
     sd.add_argument("--no-write", action="store_true", help="only check the logger state and list the logs")
     sd.set_defaults(func=cmd_sdcard)

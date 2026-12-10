@@ -1,3 +1,5 @@
+import pytest
+
 from ensavid.gcs import params as P
 
 
@@ -98,3 +100,18 @@ def test_airframes_are_told_apart():
         assert P.detect_airframes(P.expected("pilot", airframe=name)) == [name]
     assert P.detect_airframes(P.expected("pilot")) == []        # no airframe file loaded: firmware defaults
     assert "airframe pianka" in P.describe("pilot", airframe="pianka")
+
+
+def test_set_in_file_rewrites_only_the_named_lines(tmp_path):
+    f = tmp_path / "a.param"
+    f.write_text("# trim\nSERVO5_TRIM,1575\nSERVO5_MIN,1426\nSERVO5_MAX,1724\n# SERVO5_TRIM,1\n")
+    P.set_in_file(str(f), [("SERVO5_TRIM", 1580), ("SERVO5_MIN", 1431), ("SERVO5_MAX", 1729)])
+    assert f.read_text() == "# trim\nSERVO5_TRIM,1580\nSERVO5_MIN,1431\nSERVO5_MAX,1729\n# SERVO5_TRIM,1\n"
+
+
+def test_set_in_file_refuses_unknown_names(tmp_path):
+    f = tmp_path / "a.param"
+    f.write_text("SERVO5_TRIM,1575\n")
+    with pytest.raises(ValueError):
+        P.set_in_file(str(f), [("SERVO6_TRIM", 1600)])
+    assert f.read_text() == "SERVO5_TRIM,1575\n"

@@ -11,7 +11,7 @@
     ensavid --link elrs goto -35.3600 149.1650 80
     ensavid --link usb motortest right 15        # bench, props off: one motor, checks the FC outputs
     ensavid --link usb servotest                 # bench: tail servos follow the sticks in MANUAL, live outputs
-    ensavid --link usb servotrim 5 1650          # tail servo neutral: TRIM and MIN/MAX together
+    ensavid --link usb --airframe pianka servotrim 5 1650   # tail servo neutral: TRIM and MIN/MAX, FC + airframe file
     ensavid --link usb gnss                      # GPS/compass module detected? fix, satellites
     ensavid --link usb sdcard                    # SD card: logger healthy, test log written (disarmed)
     ensavid --link usb orient                    # board orientation from two poses -> AHRS_ORIENTATION
@@ -213,8 +213,16 @@ def cmd_servotrim(v, args):
     if failed:
         print("FAILED to write: %s" % ", ".join(failed))
         return 1
-    print("output %d: trim %d, range %d..%d us (+-20 deg). Put these into params/baseline.param, or params push "
-          "sets them back" % (n, trim, trim - TAIL_HALF_RANGE_US, trim + TAIL_HALF_RANGE_US))
+    print("output %d: trim %d, range %d..%d us (+-20 deg) written to the FC" % (n, trim, trim - TAIL_HALF_RANGE_US,
+                                                                               trim + TAIL_HALF_RANGE_US))
+    if args.airframe:
+        path = P.AIRFRAMES[args.airframe]
+        P.set_in_file(path, values)
+        print("and to %s: commit it (git commit -am 'Trim tail servo %d'), or the next params push puts the old "
+              "values back" % (os.path.relpath(path, ROOT), n))
+    else:
+        print("only on the FC: the next params push puts the old values back. Add --airframe pianka|aero to also write "
+              "them into params/airframes/<airframe>.param")
     return 0
 
 

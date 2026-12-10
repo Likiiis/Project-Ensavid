@@ -68,6 +68,21 @@ def expected(profile, layers=True, airframe=None):
     return merged
 
 
+def set_in_file(path, values):
+    """Rewrite NAME,VALUE lines of a parameter file in place (comments and order kept). Every name must be there."""
+    with open(path) as f:
+        lines = f.readlines()
+    todo = dict(values)
+    for i, raw in enumerate(lines):
+        parts = raw.strip().replace(",", " ").split()
+        if len(parts) == 2 and not raw.lstrip().startswith("#") and parts[0] in todo:
+            lines[i] = "%s,%g\n" % (parts[0], todo.pop(parts[0]))
+    if todo:
+        raise ValueError("%s has no line for %s" % (path, ", ".join(sorted(todo))))
+    with open(path, "w") as f:
+        f.writelines(lines)
+
+
 def detect_airframes(actual, tolerance=1e-3):
     """Airframes whose every parameter the vehicle already has."""
     found = []

@@ -147,4 +147,6 @@ RLL_RATE_FF,1.0
 RLL_RATE_P,0.35
 RLL_RATE_I,0.6
 RLL_RATE_D,0.03
+# firmware default; params/bench/plane-only.param lowers it to calm the tail
+RLL_RATE_SMAX,150
 RLL2SRV_RMAX,75

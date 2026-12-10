@@ -37,3 +37,14 @@ AIRSPEED_CRUISE,16
 TRIM_THROTTLE,68
 ROLL_LIMIT_DEG,20
 RTL_ALTITUDE,40
+
+# Calmer tail (the yaw servo swinging left-right). Roll is flown on the rudder (KFF_RDDRMIX 1), and the rate
+# controller gains grow with the square of the speed scaler: with no airspeed (on the ground, in the hand before the
+# throw) the scaler sits at its maximum 2.0, so P, I and D act 4x harder than at 15 m/s, and only while DISARMED does
+# ArduPlane halve P and drop D on the ground. Each tail swing also kicks the airframe back through the gimbal, which
+# the gyros see. So: the roll P+D slew limit at a third of the default (the P+D gain drops when the rate feedback
+# swings fast, down to 10 %; FF and I, which fly the turns, are untouched) and half the yaw damper.
+# Not lowered: RLL_RATE_D. With D 0 as well, SITL rolled on to 76 deg in the RTL turn and spiralled in; with these two
+# alone the RTL held ~15 deg of bank, as without them.
+RLL_RATE_SMAX,50
+YAW2SRV_DAMP,0.25

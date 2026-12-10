@@ -19,11 +19,13 @@ Q_ASSIST_SPEED,-1
 Q_RTL_MODE,0
 # drop bit 18 (arm only in a VTOL mode) so it arms in FBWA; keep bit 5
 Q_OPTIONS,32
-# mode switch: low and mid FBWA (launch and fly), high RTL; boots in FBWA. No MANUAL: the sticks stay AETR
-# (RUDDER_ONLY 0 from the tailsitter layer), and with no ailerons the roll stick reaches the rudder only through the
-# roll controller (KFF_RDDRMIX 1) in the stabilised modes; in MANUAL it would move nothing.
-FLTMODE1,5
-FLTMODE2,5
+# mode switch (CH6): low MANUAL (no autopilot at all), mid FBWA (launch and fly), high RTL; boots in FBWA until the
+# receiver is seen. MANUAL passes the sticks straight to the surfaces and motors, nothing stabilises. The sticks stay
+# AETR (RUDDER_ONLY 0 from the tailsitter layer) and there are no ailerons: in MANUAL the ROLL stick moves nothing,
+# roll with the YAW stick (rudder plus the differential thrust, RUDD_DT_GAIN). Centred sticks in MANUAL hold the
+# surfaces at SERVOn_TRIM: the place to set the tail neutral (ensavid servotrim).
+FLTMODE1,0
+FLTMODE2,0
 INITIAL_MODE,5
 # full back stick in FBWA = 12 deg of pitch: settles ~1.3 x stall at full throttle even with the weaker thrust
 PTCH_LIM_MAX_DEG,12

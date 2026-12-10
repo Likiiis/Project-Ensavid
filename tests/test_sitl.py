@@ -364,7 +364,9 @@ def test_plane_only_hand_launch_climb_and_rtl(sitl):
     (PTCH_LIM_MAX_DEG 12) above the stall, RTL as a plane, never a VTOL mode."""
     v = Vehicle("sitl", timeout=60)
     assert wait_until(v, lambda: ekf_ready(v), 90), "EKF/pre-arm never became ready"
-    assert v.mode == "FBWA", v.mode
+    assert v.mode == "MANUAL", v.mode                       # switch low: no autopilot
+    rc_backend(rc_6=1500)                                   # switch mid: FBWA for the launch
+    assert wait_until(v, lambda: v.mode == "FBWA", 5), v.mode
     rc_backend(tilt=[0, 0])                                 # picked up and held level for the throw
     # after the 90 deg turn from standing the DCM backup AHRS needs a while to agree with the EKF ("DCM Roll/Pitch
     # inconsistent"); toggle the arm switch until it arms (on the field: power up and arm lying level)

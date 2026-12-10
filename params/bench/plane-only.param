@@ -15,11 +15,12 @@
 # says 0..100, the description of the same parameter documents -1.
 # check_params: beyond-range Q_ASSIST_SPEED
 Q_ASSIST_SPEED,-1
-# RTL (switch high, RC and battery failsafe) circles home at RTL_ALTITUDE as a plane, no vertical landing
+# RTL (switch down = PWM high, RC and battery failsafe) circles home at RTL_ALTITUDE as a plane, no vertical landing
 Q_RTL_MODE,0
 # drop bit 18 (arm only in a VTOL mode) so it arms in FBWA; keep bit 5
 Q_OPTIONS,32
-# mode switch (CH6): low MANUAL (no autopilot at all), mid FBWA (launch and fly), high RTL; boots in FBWA until the
+# mode switch (CH6, PWM): low MANUAL (no autopilot at all), mid FBWA (launch and fly), high RTL. On the Pocket the
+# low PWM is the switch UP (docs/control-modes.md: up was QHOVER, down RTL); boots in FBWA until the
 # receiver is seen. MANUAL passes the sticks straight to the surfaces and motors, nothing stabilises. The sticks stay
 # AETR (RUDDER_ONLY 0 from the tailsitter layer) and there are no ailerons: in MANUAL the ROLL stick moves nothing,
 # roll with the YAW stick (rudder plus the differential thrust, RUDD_DT_GAIN). Centred sticks in MANUAL hold the

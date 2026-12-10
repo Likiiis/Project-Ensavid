@@ -82,9 +82,9 @@ słabą baterią albo bez karty SD: przeczytaj komunikaty „PreArm:” (`ensavi
 | Zmiana | Po co |
 |---|---|
 | `Q_ASSIST_SPEED -1` | rzut przy ok. 10–12 m/s jest poniżej 13 m/s: wspomaganie oddałoby samolot regulatorowi zawisu |
-| `Q_RTL_MODE 0` | RTL (przełącznik w górze, failsafe RC i baterii) krąży nad startem jako samolot, bez lądowania pionowego |
+| `Q_RTL_MODE 0` | RTL (przełącznik w dole, failsafe RC i baterii) krąży nad startem jako samolot, bez lądowania pionowego |
 | `Q_OPTIONS 32` | uzbrojenie w FBWA (bez bitu 18) |
-| przełącznik trybów: dół MANUAL, środek FBWA, góra RTL | MANUAL = autopilot wyłączony, drążki idą prosto na stery i silniki. Bez lotek drążek przechylenia w MANUAL nic nie robi: przechylasz **drążkiem odchylenia** (ster kierunku i różnica ciągu). Drążki na środku w MANUAL = ogon na `SERVOn_TRIM`, tu ustawiasz neutrum (`servotrim`). Rzut w FBWA |
+| przełącznik trybów CH6 (ten sam co QHOVER/FBWA/RTL): góra MANUAL (zamiast QHOVER), środek FBWA, dół RTL | MANUAL = autopilot wyłączony, drążki idą prosto na stery i silniki. Bez lotek drążek przechylenia w MANUAL nic nie robi: przechylasz **drążkiem odchylenia** (ster kierunku i różnica ciągu). Drążki na środku w MANUAL = ogon na `SERVOn_TRIM`, tu ustawiasz neutrum (`servotrim`). Rzut w FBWA |
 | `PTCH_LIM_MAX_DEG 12` | drążek pitch do końca = 12° pochylenia |
 | `AIRSPEED_MIN 15`, `AIRSPEED_CRUISE 16`, `TRIM_THROTTLE 68` | przelotowa, przy której zostaje zapas gazu |
 | `ROLL_LIMIT_DEG 20`, `RTL_ALTITUDE 40` | łagodniejsze zakręty, mniejsza wysokość RTL |

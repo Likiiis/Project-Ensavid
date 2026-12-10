@@ -457,6 +457,10 @@ def cmd_log(args):
     if not data:
         print("no log messages in %s" % args.file)
         return 1
+    if args.timeline:
+        start, end = args.timeline
+        print("\n".join(FL.timeline(data, start, end, args.step)))
+        return 0
     report = FL.analyse(data, params)
     print(FL.format_report(report))
     return 1 if any(level == FL.BAD for level, _ in report["findings"]) else 0
@@ -571,6 +575,9 @@ def build_parser():
 
     lg = sub.add_parser("log", help="analyse a DataFlash log (.BIN from the SD card), no connection needed")
     lg.add_argument("file")
+    lg.add_argument("--timeline", type=float, nargs=2, metavar=("START", "END"),
+                    help="table of attitude, speeds, height, sticks, outputs and battery between two log times (s)")
+    lg.add_argument("--step", type=float, default=0.2, help="timeline step in s (default 0.2)")
     lg.set_defaults(func=cmd_log, offline=True)
     return ap
 

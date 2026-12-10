@@ -57,3 +57,13 @@ def test_on_the_ground_is_not_flying():
     report = FL.analyse(*synthetic(roll_error=30, height=0.5))
     assert report["sections"]["roll tracking"]["samples"] == 0
     assert report["findings"] == []
+
+
+def test_timeline_takes_the_last_sample_and_height_above_the_first():
+    data = {"ATT": [{"TimeUS": 1_000_000, "Roll": 1.0, "Pitch": 5.0}, {"TimeUS": 2_000_000, "Roll": 3.0, "Pitch": -20.0}],
+            "BARO": [{"TimeUS": 500_000, "Alt": 100.0, "I": 0}, {"TimeUS": 1_900_000, "Alt": 104.0, "I": 0}],
+            "MODE": [{"TimeUS": 0, "ModeNum": 0}]}
+    lines = FL.timeline(data, 1.0, 2.0, 0.5)
+    assert len(lines) == 4
+    assert lines[1].split()[:5] == ["1.0", "MANUAL", "1.0", "5.0", "-"]
+    assert lines[3].split()[3] == "-20.0" and "4.0" in lines[3]

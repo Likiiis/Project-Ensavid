@@ -11,7 +11,7 @@ from pymavlink import mavutil
 
 from . import params as P
 
-TYPES = ("ATT", "BAT", "VIBE", "MODE", "ERR", "MSG", "GPS", "CTUN", "RCOU", "ARSP", "BARO", "PARM")
+TYPES = ("ATT", "BAT", "VIBE", "MODE", "ERR", "MSG", "GPS", "CTUN", "RCOU", "ARSP", "BARO", "PARM", "RCIN")
 STABILIZED = {"FBWA", "FBWB", "CRUISE", "AUTO", "RTL", "LOITER", "GUIDED", "CIRCLE", "TAKEOFF",
               "AUTOTUNE", "STABILIZE", "THERMAL", "AUTOLAND"}
 FLYING_AIRSPEED = 7.0          # m/s (CTUN.As) and
@@ -75,6 +75,46 @@ class _Timeline:
                 i += 1
             out.append(mode)
         return out
+
+
+TIMELINE = (  # column, message, field, format
+    ("roll", "ATT", "Roll", "%6.1f"), ("pitch", "ATT", "Pitch", "%6.1f"),
+    ("aspd", "ARSP", "Airspeed", "%5.1f"), ("gspd", "GPS", "Spd", "%5.1f"), ("alt", "BARO", "Alt", "%6.1f"),
+    ("in_pit", "RCIN", "C2", "%5d"), ("in_thr", "RCIN", "C3", "%5d"), ("in_yaw", "RCIN", "C4", "%5d"),
+    ("mot_L", "RCOU", "C1", "%5d"), ("mot_R", "RCOU", "C2", "%5d"), ("tail5", "RCOU", "C5", "%5d"),
+    ("tail6", "RCOU", "C6", "%5d"), ("volt", "BAT", "Volt", "%5.2f"), ("amp", "BAT", "Curr", "%5.1f"),
+)
+
+
+def timeline(data, start_s, end_s, step_s=0.2):
+    """Text table of the key values every step_s between start_s and end_s (seconds of log time): mode,
+    attitude, speeds, height above the first baro sample, sticks, outputs, battery."""
+    series = {}
+    for col, kind, field, _ in TIMELINE:
+        rows = [r for r in data.get(kind, []) if field in r and r.get("I", 0) == 0]
+        series[col] = ([r["TimeUS"] / 1e6 for r in rows], [r[field] for r in rows])
+    alt0 = series["alt"][1][0] if series["alt"][1] else 0.0
+    tl = _Timeline(data)
+    head = "%7s %-7s" % ("t s", "mode") + "".join(" %6s" % col for col, *_ in TIMELINE)
+    lines = [head]
+    t, idx = start_s, {col: 0 for col in series}
+    while t <= end_s + 1e-9:
+        cells = []
+        for col, _, _, fmt in TIMELINE:
+            times, values = series[col]
+            i = idx[col]
+            while i + 1 < len(times) and times[i + 1] <= t:
+                i += 1
+            idx[col] = i
+            if not times or times[i] > t:
+                cells.append(" %6s" % "-")
+                continue
+            value = values[i] - alt0 if col == "alt" else values[i]
+            cells.append(" " + (fmt % value).rjust(6))
+        mode = tl.mode_mask([t * 1e6])[0] or "-"
+        lines.append("%7.1f %-7s" % (t, mode) + "".join(cells))
+        t += step_s
+    return lines
 
 
 def _pct(n, total):

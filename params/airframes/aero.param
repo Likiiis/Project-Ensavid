@@ -26,8 +26,10 @@ Q_TAILSIT_DTYAW,-1
 # Pitot: bus 1 = the board's I2C connector (DA2/CL2), 0 = the DA1/CL1 pads. Assumed wired like "pianka"
 ARSPD_BUS,1
 
-# Logging: 0 = off (no SD card), 1 = microSD in the FC slot (recommended for the first flights of this airframe)
-LOG_BACKEND_TYPE,0
+# microSD card (FAT32) in the FC: logs to APM/LOGS/*.BIN. Check it with `ensavid sdcard`. Without a card ArduPilot
+# refuses to arm ("PreArm: Logging failed" / "No SD card"), unless the checks are skipped (params/bench/no-prearm.param):
+# then it flies without a log. No card at all: set 0.
+LOG_BACKEND_TYPE,1
 
 # Battery thresholds for the pack this airframe flies: low 3.5 V/cell, critical 3.3 V/cell, arm >= 3.8 V/cell.
 # 3S now (A2212 motors). With the new 4S motors (docs/hardware.md) set

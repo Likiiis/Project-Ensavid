@@ -1,0 +1,33 @@
+SRV_Channel: per-motor ceiling from SERVOn_MAX on the throttle outputs
+
+To cap one motor of the tailsitter (for example the right one at 95 %),
+SERVOn_MAX alone does not work: AP_MotorsTailsitter, the tailsitter
+forward-flight code and the motor test write the left/right throttle PWM
+directly from Q_M_PWM_MIN/MAX, which bypasses the channel's own range.
+
+Clamp the throttleLeft (73) and throttleRight (74) outputs in
+SRV_Channel::output_ch(), the last step before hal.rcout->write(), to the
+channel's SERVOn_MAX. With DShot (fixed 1000-2000 us) SERVOn_MAX 1950 is
+95 % of full throttle. With SERVOn_MAX at 2000 (the default for these
+outputs on this vehicle) nothing changes. A PWM of 0 (output off) passes.
+
+diff --git a/libraries/SRV_Channel/SRV_Channel_aux.cpp b/libraries/SRV_Channel/SRV_Channel_aux.cpp
+index a3c5c5c..a05ebe7 100644
+--- a/libraries/SRV_Channel/SRV_Channel_aux.cpp
++++ b/libraries/SRV_Channel/SRV_Channel_aux.cpp
+@@ -128,6 +128,15 @@ void SRV_Channel::output_ch(void)
+     } else {
+         slew_last_pwm = 0;
+     }
++
++    // Project Ensavid: per-motor ceiling. The left/right throttle outputs never go above their own SERVOn_MAX,
++    // whatever path set them: AP_MotorsTailsitter and the tailsitter forward-flight code write the PWM directly from
++    // Q_M_PWM_MIN/MAX (SERVOn_MAX alone is ignored there), the motor test, RC passthrough, a script. With DShot
++    // 2000 us is full throttle, so SERVOn_MAX 1950 caps that motor at 95 %. 0 (output off) passes.
++    if ((function.get() == k_throttleLeft || function.get() == k_throttleRight) && out != 0 &&
++        servo_max.get() > servo_min.get() && out > servo_max.get()) {
++        out = servo_max.get();
++    }
+ #endif
+ 
+     if (!(SRV_Channels::disabled_mask & (1U<<ch_num))) {

@@ -89,6 +89,11 @@ BATT_FS_CRT_ACT,1
 # Outputs 3-4 are not connected. They are disabled explicitly: the Plane default for SERVO3 is throttle.
 SERVO1_FUNCTION,73
 SERVO2_FUNCTION,74
+# DShot maps 1000-2000 us to 0-100 % whatever the range, so the motor outputs use all of it. SERVOn_MAX is a hard
+# per-motor ceiling in every mode (patch 0007): the right motor's SERVO2_MAX is per airframe (params/airframes/).
+SERVO1_MIN,1000
+SERVO1_MAX,2000
+SERVO2_MIN,1000
 SERVO3_FUNCTION,0
 SERVO4_FUNCTION,0
 SERVO5_FUNCTION,19

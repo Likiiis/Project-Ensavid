@@ -34,6 +34,7 @@ Wynik: `.cache/firmware-out/`
 | `0004-tailsitter-motor-test.patch` | poprawka błędu: test silników z QGC/Mission Planner (*Motors*) działa na tailsitterze | dotyczy tylko trwającego testu silników |
 | `0005-tail-servo-hard-limit.patch` | twardy limit serw ogona: wyjścia ster wysokości (19) i kierunku (21) nigdy dalej niż ±185 µs (±25° przy serwie 270°) od `SERVOn_TRIM` | zawsze włączone, bez parametru |
 | `0006-tail-servo-slew-limit.patch` | nowy parametr `SERVO_TAIL_SLEW` (°/s): maksymalna prędkość serw ogona, ochrona gimbala przed szarpnięciami | 0, czyli bez zmiany zachowania |
+| `0007-motor-output-ceiling.patch` | twardy sufit na silnik: wyjścia gazu lewy (73) i prawy (74) nigdy powyżej własnego `SERVOn_MAX`, w każdym trybie (sam `SERVOn_MAX` nie działał w VTOL, w locie poziomym tailsittera ani w teście silników, bo te ścieżki piszą PWM z `Q_M_PWM_MIN/MAX`). Przy DShot 2000 µs = 100 %, więc `SERVO2_MAX` 1950 = prawy silnik najwyżej 95 % | przy `SERVOn_MAX` 2000 (baseline) bez zmian |
 
 `ROLL_DT_GAIN` pozwala stroić udział silników w skręcie osobno od ogona. Różnica ciągu daje moment yaw, a na tym płatowcu
 (skrzydło bez wzniosu, silniki tuż przed skrzydłem) także przechył: przez strumień śmigła na skrzydle i moment reakcyjny śmigieł.

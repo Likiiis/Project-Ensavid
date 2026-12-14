@@ -9,9 +9,9 @@ AHRS_ORIENTATION,4
 
 # Tail servos (DM 8120MG, 270 deg): TRIM where the surface stands straight, found with `ensavid servotrim`;
 # MIN/MAX = TRIM -+149 us (+-20 deg). Pitch on output 5, yaw on output 6 (plugs swapped back on the bench).
-SERVO5_TRIM,1575
-SERVO5_MIN,1426
-SERVO5_MAX,1724
+SERVO5_TRIM,1580
+SERVO5_MIN,1431
+SERVO5_MAX,1729
 SERVO6_TRIM,1650
 SERVO6_MIN,1501
 SERVO6_MAX,1799

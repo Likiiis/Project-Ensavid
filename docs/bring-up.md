@@ -124,6 +124,12 @@ wznosi się tylko ok. 1,65 m/s (tor 6°). Do warstwy `plane-only` dochodzi `plan
 w dół, plecy po 2 s (log 00000004). Aero potrzebuje **co najmniej 14 m/s prędkości względem powietrza przy wypuszczeniu**
 (rozbieg i rzut pod wiatr), skrzydła poziomo, nos najwyżej 5° w górę. Bezpieczniej: nowe silniki i start pionowy.
 
+**SITL (aero, 1,45 kg, A2212):** rzut 16 m/s z drążkiem na środku: samolot opadł 2,7 m w pierwszych 3 s, raz dotknął
+ziemi. Rzut 14 m/s z drążkiem do połowy do siebie (4°) od razu: opadł 1,6 m, potem wzniósł się ok. 15 m w 20 s. Zakręt RTL
+na pełnym gazie wpadł w spiralę (przechylenie 74° mimo limitu 15°), bo szybszy silnik nie ma zapasu na różnicę ciągu;
+z `THR_MAX` 85 sterowność wraca, ale wznoszenie spada do ok. 0,45 m/s przy 1,1 × przeciągnięcia. **Aero na A2212 albo się
+wznosi, albo skręca.** Jeśli mimo to lecisz: tylko prosto, przed każdym zakrętem gaz do ok. 75 %, bez RTL.
+
 1. Kopia obecnych parametrów z kalibracjami: `ensavid --link usb params save params/snapshots/aero-przed.param`.
 2. Firmware: `firmware/build.sh board`, potem wgranie (FC po USB):
    `python .cache/ardupilot/Tools/scripts/uploader.py --port /dev/ttyACM0 .cache/firmware-out/arduplane.apj`.
@@ -142,8 +148,9 @@ w dół, plecy po 2 s (log 00000004). Aero potrzebuje **co najmniej 14 m/s pręd
    `preflight --airframe aero`.
 6. Przed lotem: środek ciężkości, śmigła przeciwbieżne, `motortest both 100 --time 3` przytrzymany (oba równo, bez
    „dławienia”), pakiet naładowany, uzbrojenie leżąc poziomo.
-7. Lot: FBWA (środek), pełny gaz, rozbieg i mocny rzut pod wiatr, skrzydła poziomo, nos najwyżej 5° w górę. Drążek pitch
-   neutralnie 3–5 s, potem delikatnie do siebie (do końca = 8°). Bez zakrętów na pełnym gazie, RTL na dole przełącznika.
+7. Lot: FBWA (środek), pełny gaz, rozbieg i mocny rzut pod wiatr, skrzydła poziomo, nos najwyżej 5° w górę. **Od razu
+   drążek pitch do połowy do siebie** (4°), nie na środek: przy środku samolot opada. Zakręty tylko po zdjęciu gazu do
+   ok. 75 %, bez RTL.
 
 ## 5. KALIBRACJA PO LOCIE
 

@@ -28,6 +28,13 @@ def test_pwm(percent, pwm_min, pwm_max):
     return int(pwm_min + (pwm_max - pwm_min) * percent * 0.01)
 
 
+def capped(pwm, servo_min, servo_max):
+    """PWM that reaches a motor output: patch 0007 never lets it above the output's SERVOn_MAX."""
+    if servo_min is not None and servo_max is not None and servo_max > servo_min and pwm > servo_max:
+        return int(servo_max)
+    return pwm
+
+
 def verdict(tested, other, expected, pwm_min, servo_min):
     """(ok, text) from the highest PWM seen on the tested and on the other motor output during the test."""
     if tested is None:
@@ -104,7 +111,7 @@ def run(v, motor, percent, seconds):
         return False, ["no output has function %d (%s throttle)" % (FUNCTION[motor], motor)]
     pwm_min, pwm_max = int(params["Q_M_PWM_MIN"] or 1000), int(params["Q_M_PWM_MAX"] or 2000)
     servo_min = int(v.get_param("SERVO%d_MIN" % out) or 1100)
-    expected = test_pwm(percent, pwm_min, pwm_max)
+    expected = capped(test_pwm(percent, pwm_min, pwm_max), servo_min, v.get_param("SERVO%d_MAX" % out))
 
     v.pump(1.0)
     if v.armed:
@@ -139,7 +146,8 @@ def _run_both(v, params, percent, seconds):
     if None in outs.values():
         return False, ["left and right throttle outputs (functions 73/74) not both assigned"]
     pwm_min, pwm_max = int(params["Q_M_PWM_MIN"] or 1000), int(params["Q_M_PWM_MAX"] or 2000)
-    expected = test_pwm(percent, pwm_min, pwm_max)
+    expected = {m: capped(test_pwm(percent, pwm_min, pwm_max), v.get_param("SERVO%d_MIN" % n),
+                          v.get_param("SERVO%d_MAX" % n)) for m, n in outs.items()}
     v.pump(1.0)
     if v.armed:
         return False, ["vehicle is armed: the motor test only starts disarmed"]
@@ -156,8 +164,9 @@ def _run_both(v, params, percent, seconds):
     by_output, samples = _watch(v, seconds, list(outs.values()))
     peak = {m: by_output[n] for m, n in outs.items()}
     v.pump(1.0)
-    lines = ["%s motor = output %d: peak %d us (test PWM %d)" % (m, outs[m], peak[m], expected) for m in ("left", "right")]
-    ok = all(abs(peak[m] - expected) <= TOLERANCE for m in outs)
+    lines = ["%s motor = output %d: peak %d us (test PWM %d)" % (m, outs[m], peak[m], expected[m])
+             for m in ("left", "right")]
+    ok = all(abs(peak[m] - expected[m]) <= TOLERANCE for m in outs)
     if ok:
         lines.append("FC side OK: both outputs carry the test PWM")
     elif all(p <= pwm_min + TOLERANCE for p in peak.values()):

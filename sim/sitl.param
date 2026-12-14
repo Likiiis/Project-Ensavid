@@ -16,6 +16,11 @@ SERVO5_TRIM,1500
 SERVO6_MIN,1351
 SERVO6_MAX,1649
 SERVO6_TRIM,1500
+# The model reads the motor outputs over 1100-1900 us (ArduPilot's servo defaults), the vehicle over the DShot range
+SERVO1_MIN,1100
+SERVO1_MAX,1900
+SERVO2_MIN,1100
+SERVO2_MAX,1900
 # SITL keeps writing DataFlash logs (baseline.param switches logging off: no SD card on the aircraft)
 LOG_BACKEND_TYPE,1
 # the simulated board sits square to the model (baseline.param has the real FC mounting)

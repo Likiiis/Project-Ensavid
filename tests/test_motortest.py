@@ -49,3 +49,10 @@ def test_battery_summary_without_current_sensor():
 def test_battery_summary_no_data():
     assert MT.battery_summary(None, [(11.5, 10.0)]) == []
     assert MT.battery_summary((12.4, 0.0), []) == []
+
+
+def test_capped_by_servo_max_patch_0007():
+    assert MT.capped(2000, 1000, 1950) == 1950
+    assert MT.capped(1500, 1000, 1950) == 1500
+    assert MT.capped(2000, 1000, 2000) == 2000
+    assert MT.capped(2000, None, None) == 2000

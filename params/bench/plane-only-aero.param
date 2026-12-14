@@ -19,3 +19,9 @@ PTCH_LIM_MAX_DEG,8
 AIRSPEED_MIN,16
 AIRSPEED_CRUISE,17
 TRIM_THROTTLE,78
+# Gentler turns. SITL (tests/test_sitl.py, xfail): the throw at 14 m/s with half back stick climbs ~15 m in 20 s, but
+# the RTL turn at full throttle rolls on past any limit (74 deg with 15 deg set) and spirals in: no ailerons, and at
+# 100 % the faster motor has no headroom for the differential thrust. THR_MAX 85 keeps roll control but then it climbs
+# only ~0.45 m/s at 1.1 x stall. With the A2212 aero can climb OR turn, not both: fly straight, take the throttle off
+# to ~75 % before any turn, never RTL. Better: the new motors and a vertical take-off.
+ROLL_LIMIT_DEG,15

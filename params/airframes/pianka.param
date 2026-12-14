@@ -16,6 +16,10 @@ SERVO6_TRIM,1650
 SERVO6_MIN,1501
 SERVO6_MAX,1799
 
+# Right motor ceiling: SERVO2_MAX is a hard limit in every mode (patch 0007); DShot 2000 us = 100 %, 1950 = 95 %.
+# Capped at 95 % on request (2026-12-14).
+SERVO2_MAX,1950
+
 # Motor directions: left counter-clockwise, right clockwise seen from behind (docs/wiring.md), no reversal; the hover
 # yaw sign follows them: +1 for the left propeller counter-clockwise seen from behind (patch 0003)
 SERVO_BLH_RVMASK,0

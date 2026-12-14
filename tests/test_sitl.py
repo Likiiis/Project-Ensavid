@@ -361,11 +361,13 @@ def test_sdcard_write_test(sitl):
     v.close()
 
 
-@pytest.mark.parametrize("sitl, throw, stall, max_pitch, min_climb", [
-    ("pilot-plane", [12, 10, 2.0], 12.2, 15, 25),          # pianka 1.25 kg, PTCH_LIM_MAX_DEG 12
-    ("pilot-planeaero", [14, 3, 2.0], 13.1, 11, 10),       # aero 1.45 kg, PTCH_LIM_MAX_DEG 8 (plane-only-aero)
+@pytest.mark.parametrize("sitl, throw, launch_stick, stall, max_pitch, min_climb", [
+    ("pilot-plane", [12, 10, 2.0], 1500, 12.2, 15, 25),    # pianka 1.25 kg, PTCH_LIM_MAX_DEG 12
+    pytest.param("pilot-planeaero", [14, 5, 2.0], 1750, 13.1, 11, 10,   # aero 1.45 kg, 8 deg, half back = 4 deg
+                 marks=pytest.mark.xfail(strict=True, reason="A2212 too weak for the aero: climbs, then the RTL turn "
+                                         "at full throttle spirals in (docs/bring-up.md)")),
 ], indirect=["sitl"])
-def test_plane_only_hand_launch_climb_and_rtl(sitl, throw, stall, max_pitch, min_climb):
+def test_plane_only_hand_launch_climb_and_rtl(sitl, throw, launch_stick, stall, max_pitch, min_climb):
     """params/bench/plane-only.param (+ plane-only-aero) with the A2212: arm in FBWA, throw, climb on full back stick
     above the stall, RTL as a plane, never a VTOL mode."""
     v = Vehicle("sitl", timeout=60)
@@ -385,12 +387,16 @@ def test_plane_only_hand_launch_climb_and_rtl(sitl, throw, stall, max_pitch, min
     assert v.armed, v.statustext[-5:]
     rc_backend(rc_3=2000)                                   # full throttle in the hand
     v.pump(1.5)
-    rc_backend(throw=throw, rc_2=1500)                      # [speed m/s, nose up deg, height m]
+    rc_backend(throw=throw, rc_2=launch_stick)              # [speed m/s, nose up deg, height m]
     modes, speeds, pitches = set(), [], []
-    end = time.time() + 6                                   # let it accelerate with the stick neutral
+    end, early = time.time() + 6, []                        # let it accelerate with the stick neutral
     while time.time() < end:
         v.pump(0.2)
         modes.add(v.mode)
+        hud = v.latest.get("VFR_HUD")
+        early.append((round(rel_alt(v), 1), round(hud.airspeed, 1) if hud else None, round(roll_deg(v)),
+                      round(math.degrees(v.latest["ATTITUDE"].pitch)) if "ATTITUDE" in v.latest else None))
+    print("after the throw (alt, airspeed, roll, pitch):", early)
     rc_backend(rc_2=2000)                                   # full back stick: PTCH_LIM_MAX_DEG
     start_alt = rel_alt(v)
     end = time.time() + 20

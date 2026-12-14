@@ -1,0 +1,21 @@
+# Aero on top of params/bench/plane-only.param: the same plane-only flight test, limits for the heavier airframe.
+#
+#   python -m ensavid.gcs.cli --link usb --airframe aero params push --profile pilot \
+#       --extra params/bench/plane-only.param --extra params/bench/plane-only-aero.param
+#   reboot the flight controller
+# Back to the tailsitter: the same push without the two --extra files (every value here is in baseline.param or
+# plane-only.param), reboot.
+#
+# Model (python -m ensavid.sim.aero, CAD airframe 1.45 kg, A2212 2 x 4.6 N static, thrust/weight 0.65): stall
+# 13.1 m/s; at full throttle the climb is 2.2 m/s at 14 m/s, 1.65 m/s at 16 m/s (a 6 deg flight path), 0.7 m/s at
+# 18 m/s; level flight needs 72 % throttle at 16 m/s. The pianka's 12 deg of pitch would settle at ~14 m/s, 1.07 x
+# stall. The pianka crash (log 00000004, 2026-12-10) was a throw at 7 m/s and 30 deg nose up: it stalled, dropped the
+# left wing and rolled inverted within 2 s. Aero stalls ~1 m/s faster still: it needs >= 14 m/s of AIRSPEED at the
+# release (run + throw into wind), wings level, nose at most 5 deg up.
+
+# full back stick in FBWA = 8 deg of pitch: settles at ~17 m/s at full throttle, ~1.3 x stall
+PTCH_LIM_MAX_DEG,8
+# 1.22 x stall; cruise where level flight still leaves throttle for the differential thrust
+AIRSPEED_MIN,16
+AIRSPEED_CRUISE,17
+TRIM_THROTTLE,78

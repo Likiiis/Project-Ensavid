@@ -116,6 +116,37 @@ Procedura:
 - [ ] Na pełnym gazie bez zakrętów. Skręcaj dopiero po zmniejszeniu gazu do ok. 70 % (lot poziomy przy ok. 16 m/s)
 - [ ] Lądowanie: FBWA, gaz zero, pod wiatr, na brzuch; albo RTL (dół przełącznika CH6) i krążenie nad startem
 
+### Aero od zera: firmware, parametry, kalibracje, lot poziomy (A2212)
+
+Aero z A2212 jest cięższe od pianki: przeciągnięcie 13,1 m/s, ciąg do ciężaru ok. 0,65, przy 16 m/s na pełnym gazie
+wznosi się tylko ok. 1,65 m/s (tor 6°). Do warstwy `plane-only` dochodzi `plane-only-aero` (pochylenie 8°,
+`AIRSPEED_MIN` 16, przelotowa 17). Pianka rozbiła się przy rzucie 7 m/s z nosem 30° w górę: przeciągnięcie, lewe skrzydło
+w dół, plecy po 2 s (log 00000004). Aero potrzebuje **co najmniej 14 m/s prędkości względem powietrza przy wypuszczeniu**
+(rozbieg i rzut pod wiatr), skrzydła poziomo, nos najwyżej 5° w górę. Bezpieczniej: nowe silniki i start pionowy.
+
+1. Kopia obecnych parametrów z kalibracjami: `ensavid --link usb params save params/snapshots/aero-przed.param`.
+2. Firmware: `firmware/build.sh board`, potem wgranie (FC po USB):
+   `python .cache/ardupilot/Tools/scripts/uploader.py --port /dev/ttyACM0 .cache/firmware-out/arduplane.apj`.
+   QGC tylko z *Advanced settings → Custom firmware file* (bez tego wgrywa oficjalny Plane albo Copter bez łatek).
+   Płytka bez bootloadera: `arduplane_with_bl.hex` przez DFU (BOOT + USB).
+3. Parametry od zera: `ensavid --link usb params set FORMAT_VERSION 0`, restart FC (kasuje WSZYSTKIE parametry, także
+   kalibracje), potem push i restart 2–3 razy, aż nic nie brakuje:
+   `ensavid --link usb --airframe aero params push --profile pilot --extra params/bench/plane-only.param --extra params/bench/plane-only-aero.param`
+   (bez kontroli przed uzbrojeniem dodaj `--extra params/bench/no-prearm.param`).
+4. Kalibracje w QGC: akcelerometr (6 pozycji) i poziom (aero leżące poziomo na brzuchu), radio **w trybie Mode 2**
+   (ustaw przed startem kalibracji), kompas na zewnątrz z dala od metalu, pitot po 2–3 min nagrzewania (rurka osłonięta).
+   Napięcie porównaj z miernikiem.
+5. Sprawdzenia `ensavid --link usb ...`: `status`, `gnss` (fix, kompas wykryty), `orient` (`AHRS_ORIENTATION 0`),
+   `modes` (góra MANUAL, środek FBWA, dół RTL), `servotest`, w MANUAL `--airframe aero servotrim 5 …` i `6 …`
+   (środki 1550/1600), `motortest left 15` i `right 15` **bez śmigieł** (kierunki: `SERVO_BLH_RVMASK 3`), `groundtest`,
+   `preflight --airframe aero`.
+6. Przed lotem: środek ciężkości, śmigła przeciwbieżne, `motortest both 100 --time 3` przytrzymany (oba równo, bez
+   „dławienia”), pakiet naładowany, uzbrojenie leżąc poziomo.
+7. Lot: FBWA (środek), pełny gaz, rozbieg i mocny rzut pod wiatr, skrzydła poziomo, nos najwyżej 5° w górę. Drążek pitch
+   neutralnie 3–5 s, potem delikatnie do siebie (do końca = 8°). Bez zakrętów na pełnym gazie, RTL na dole przełącznika.
+
+## 5. KALIBRACJA PO LOCIE
+
 - `AIRSPEED_MIN` / `AIRSPEED_CRUISE` / `AIRSPEED_MAX`, `TRIM_THROTTLE`, `THR_MAX`
 - trymy: `AHRS_TRIM_X`, `AHRS_TRIM_Y`, `SERVOn_TRIM`; `STAB_PITCH_DOWN`
 - PID-y: baseline ma tylko wartości startowe przechyłu z symulacji (`RLL_RATE_*`, `docs/simulation.md`), domyślne są dla tego płatowca

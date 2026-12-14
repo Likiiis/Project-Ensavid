@@ -16,7 +16,7 @@ nakłada łatki po kolei i buduje. Toolchain ARM (gcc 10-2020-q4, ten sam co w i
 zawsze, także gdy system ma własny `arm-none-eabi-gcc` (Fedora 44 ma GCC 15, nietestowany na tej płytce). Systemowy kompilator
 tylko świadomie: `ARM_GCC=system firmware/build.sh board`. Wersja kompilatora trafia do `BUILD_INFO.txt`.
 
-Zweryfikowane: build 4.7.1 + łatki na MatekF405-Wing zajmuje 933 008 B flasha, **wolne 50 020 B** (stan z 2026-10-18).
+Zweryfikowane: build 4.7.1 + łatki 0001–0007 na MatekF405-Wing zajmuje 933 476 B flasha, **wolne 49 556 B** (stan z 2026-12-14).
 Każda kolejna łatka zjada ten zapas; przy braku miejsca trzeba wyłączać funkcje (custom build / `hwdef`).
 
 Wynik: `.cache/firmware-out/`
